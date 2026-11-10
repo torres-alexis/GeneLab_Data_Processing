@@ -9,8 +9,8 @@ include { COPY_INPUT } from '../modules/copy_input.nf'
 include { FETCH_INPUT } from '../modules/fetch_input.nf'
 include { RAWBEANS_QC_ALL } from '../modules/rawbeans_qc.nf'
 include { FRAGPIPE_CONFIG_SETUP } from '../modules/fragpipe_config_setup.nf'
-include { FRAGPIPE_METADATA_SETUP } from '../modules/fragpipe_metadata_setup.nf'
-include { FRAGPIPE } from '../modules/fragpipe.nf'
+include { FRAGPIPE_METADATA_SETUP; FRAGPIPE_METADATA_SETUP as FRAGPIPE_INITIAL_METADATA } from '../modules/fragpipe_metadata_setup.nf'
+include { FRAGPIPE; FRAGPIPE as FRAGPIPE_INITIAL } from '../modules/fragpipe.nf'
 include { CLEAN_FRAGPIPE_TABLES } from '../modules/clean_fragpipe_tables.nf'
 include { ZIP_FRAGPIPE_OUTPUTS } from '../modules/zip_fragpipe_outputs.nf'
 include { PMULTIQC } from '../modules/pmultiqc.nf'
@@ -22,6 +22,7 @@ include { FRAGPIPEANALYSTR }  from '../modules/fragpipeanalystr.nf'
 include { SOFTWARE_VERSIONS } from '../modules/software_versions.nf'
 include { GENERATE_PROCESSED_PROTOCOL } from '../modules/generate_protocol.nf'
 include { FILTER_TECH_REPS } from '../modules/filter_tech_reps.nf'
+include { SELECT_TECH_REPS } from '../modules/select_tech_reps.nf'
 include { VV_STEP; VV_CONCAT_FILTER } from '../modules/vv_step.nf'
 
 include { samplesheetToList } from 'plugin/nf-schema'
@@ -159,6 +160,15 @@ workflow PROTEOMICS {
         if (!(ep in ['mzml', 'fragpipe_output'])) {
             error "params.entry_point must be mzml or fragpipe_output."
         }
+        def tech_rep = (params.tech_rep ?: 'first').toString().trim().toLowerCase()
+        if (!(tech_rep in ['first', 'all', 'best'])) {
+            error "params.tech_rep must be first, all, or best."
+        }
+        def keep_first_tr = tech_rep == 'first'
+        def pick_best_tr = tech_rep == 'best'
+        if (pick_best_tr && ep != 'mzml') {
+            error "--tech_rep best requires --entry_point mzml for the two FragPipe searches."
+        }
         if (ep == 'fragpipe_output') {
             if (!params.fragpipe_output) {
                 error "--fragpipe_output is required when entry_point=fragpipe_output."
@@ -245,12 +255,6 @@ workflow PROTEOMICS {
             }
         }
 
-        def tech_rep = (params.tech_rep ?: 'first').toString().trim().toLowerCase()
-        if (!(tech_rep in ['first', 'all'])) {
-            error "params.tech_rep must be first or all."
-        }
-        def keep_first_tr = (tech_rep == 'first')
-
         def sheet_in = sheet
         def sheet_fp
         if (keep_first_tr) {
@@ -287,9 +291,8 @@ workflow PROTEOMICS {
         }
 
         // TMT: parse sample_sheet for organism etc. (sample-centric; same meta structure as runsheet)
-        sample_sheet_rows = (is_tmt && params.sample_sheet)
-            ? Channel.fromPath(params.sample_sheet).flatMap { item -> samplesheetToList(item, "$projectDir/schema_sample_sheet.json") }
-            : Channel.empty()
+        ch_tmt_sheet = is_tmt ? Channel.fromPath(params.sample_sheet, checkIfExists: true) : Channel.empty()
+        sample_sheet_rows = ch_tmt_sheet.flatMap { item -> samplesheetToList(item, "$projectDir/schema_sample_sheet.json") }
 
         // Organism from runsheet / sample_sheet (one per dataset). Used for reference table lookups.
         ch_organism_sci = (is_tmt ? sample_sheet_rows : samples_fp)
@@ -340,18 +343,6 @@ workflow PROTEOMICS {
             error "ERROR: Must specify uniprot_id, reference_proteome, or reference_table with a matching organism row."
         }
 
-        // Generate manifest: TMT [data_sheet, sample_sheet]; LFQ [runsheet]
-        ch_sheets = is_tmt
-            ? sheet_fp.combine(Channel.fromPath(params.sample_sheet, checkIfExists: true)).map { s, ss -> [s, ss] }
-            : sheet_fp.map { s -> [s] }
-        FRAGPIPE_METADATA_SETUP(output_dir, ch_sheets)
-        manifest = FRAGPIPE_METADATA_SETUP.out.manifest
-        ch_published = ch_published
-            .mix(pub(FRAGPIPE_METADATA_SETUP.out.manifest, ch_root, 'Metadata'))
-            .mix(pub(FRAGPIPE_METADATA_SETUP.out.experiment_annotation, ch_root, 'Metadata'))
-            .mix(pub(FRAGPIPE_METADATA_SETUP.out.msstats_tmt_annotation, ch_root, 'Metadata'))
-            .mix(pub(FRAGPIPE_METADATA_SETUP.out.sheets, ch_root, 'Metadata'))
-
         def fp_levels = params.fp_analyst_levels ?
             params.fp_analyst_levels.toString().split(',')*.trim().findAll { item -> item } :
             (params.fragpipe_workflow?.startsWith('TMT') ? ['protein','gene','peptide','site'] : ['protein','peptide'])
@@ -374,6 +365,7 @@ workflow PROTEOMICS {
         ch_search_versions = Channel.empty()
         ch_pmultiqc_versions = Channel.empty()
         ch_vv = Channel.empty()
+        ch_original_lfq_sheet = pick_best_tr && !is_tmt ? sheet_in : Channel.value([])
 
         if (ep == 'mzml') {
             // mzML only. MSCONVERT exists but is not wired — convert Thermo .raw upstream.
@@ -440,11 +432,45 @@ workflow PROTEOMICS {
                     .collect()
                 : ch_mzml.map { item -> item[1] }.collect()
 
-            FRAGPIPE(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools, manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_METADATA_SETUP.out.experiment_annotation)
+            if (pick_best_tr) {
+                ch_initial_sheets = is_tmt
+                    ? sheet_in.combine(ch_tmt_sheet).map { s, ss -> [s, ss] }
+                    : sheet_in.map { s -> [s] }
+                FRAGPIPE_INITIAL_METADATA(output_dir, ch_initial_sheets, ch_original_lfq_sheet)
+                FRAGPIPE_INITIAL(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools,
+                    FRAGPIPE_INITIAL_METADATA.out.manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_INITIAL_METADATA.out.experiment_annotation)
+                SELECT_TECH_REPS(sheet_in, FRAGPIPE_INITIAL.out.fragpipe_manifest.map { fp_manifest -> fp_manifest.parent })
+                sheet_fp = SELECT_TECH_REPS.out.selected
+                ch_published = ch_published.mix(pub(SELECT_TECH_REPS.out.audit, ch_root, 'Metadata'))
+            }
+        }
 
-            ///////////////////////////////////////////////////////////
-            // END HEADLESS FRAGPIPE
-            ///////////////////////////////////////////////////////////
+        ch_sheets = is_tmt
+            ? sheet_fp.combine(ch_tmt_sheet).map { s, ss -> [s, ss] }
+            : sheet_fp.map { s -> [s] }
+        FRAGPIPE_METADATA_SETUP(output_dir, ch_sheets, ch_original_lfq_sheet)
+        manifest = FRAGPIPE_METADATA_SETUP.out.manifest
+        ch_published = ch_published
+            .mix(pub(FRAGPIPE_METADATA_SETUP.out.manifest, ch_root, 'Metadata'))
+            .mix(pub(FRAGPIPE_METADATA_SETUP.out.experiment_annotation, ch_root, 'Metadata'))
+            .mix(pub(FRAGPIPE_METADATA_SETUP.out.msstats_tmt_annotation, ch_root, 'Metadata'))
+            .mix(pub(FRAGPIPE_METADATA_SETUP.out.sheets, ch_root, 'Metadata'))
+
+        if (ep == 'mzml') {
+            if (pick_best_tr) {
+                ch_staged_mzml = ch_fragpipe_mzml.map { mzmls -> [by_name: mzmls.groupBy { mzml -> mzml.name }] }
+                ch_fragpipe_mzml = manifest.combine(ch_staged_mzml).map { manifest_file, staged ->
+                    manifest_file.readLines().collect { line ->
+                        def name = line.split('\t', 2)[0]
+                        def candidates = staged.by_name[name]
+                        if (candidates?.size() != 1) {
+                            error "Expected one staged mzML for '${name}' in the selected FragPipe manifest."
+                        }
+                        candidates[0]
+                    }
+                }
+            }
+            FRAGPIPE(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools, manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_METADATA_SETUP.out.experiment_annotation)
 
             ch_msstats_csv = FRAGPIPE.out.msstats_csv
             ch_msstats_ptm = FRAGPIPE.out.msstats_ptm_csv

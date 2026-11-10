@@ -23,6 +23,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from tech_rep_utils import staged_lfq_run_names
 
 DATA_TYPE_CHOICES = ("DDA", "DIA")
 
@@ -262,8 +263,17 @@ def _lfq_repeated_sample_ids(rows) -> set:
     return {sid for sid, n in counts.items() if n > 1}
 
 
-def _lfq_manifest_filename(row, repeated_ids: set) -> str:
+def _lfq_stage_key(row):
+    return tuple((row.get(col) or "").strip() for col in ("Sample Name", "data_file"))
+
+
+def _lfq_manifest_filename(row, repeated_ids: set, staged_names=None) -> str:
     """Basename for fraction rows (repeated sample id); else SampleName.mzML."""
+    if staged_names is not None:
+        key = _lfq_stage_key(row)
+        if key not in staged_names:
+            sys.exit(f"Error: LFQ row {key!r} was not present in the staging runsheet")
+        return staged_names[key]
     sid = _get_sample_id(row)
     if sid in repeated_ids:
         base = _data_file_basename(row)
@@ -273,11 +283,11 @@ def _lfq_manifest_filename(row, repeated_ids: set) -> str:
     return f"{sid}.mzML"
 
 
-def _validate_lfq_manifest_filenames(rows, repeated_ids: set) -> None:
+def _validate_lfq_manifest_filenames(rows, repeated_ids: set, staged_names=None) -> None:
     """Require unique final manifest file names (basename or SampleName.mzML)."""
     names = []
     for row in _lfq_rows_with_data(rows):
-        names.append(_lfq_manifest_filename(row, repeated_ids))
+        names.append(_lfq_manifest_filename(row, repeated_ids, staged_names))
     dup = [n for n, c in Counter(names).items() if c > 1]
     if dup:
         shown = ", ".join(sorted(dup)[:5])
@@ -389,6 +399,7 @@ def main():
         description="Convert runsheet CSV to FragPipe manifest TSV"
     )
     parser.add_argument("--runsheet", default="", help="LFQ: path to runsheet CSV (one row per mzML)")
+    parser.add_argument("--lfq_staged_runsheet", type=Path, help="Original LFQ sheet used to name staged files")
     parser.add_argument("--data_sheet", default="", help="TMT: path to data sheet CSV (one row per mzML). Use --runsheet or --data_sheet.")
     parser.add_argument(
         "--sample_sheet",
@@ -426,7 +437,7 @@ def main():
     mode = "TMT" if args.data_sheet else "LFQ"
 
     # Read input
-    with open(input_file, "r") as f:
+    with open(input_file, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
 
@@ -451,12 +462,23 @@ def main():
                 sample_to_experiment[sample_name] = "1"
 
     lfq_repeated_ids = set()
+    lfq_staged_names = None
     if mode == "LFQ":
         _check_require_bioreplicate(
             rows, fieldnames, require_bioreplicate, "LFQ runsheet"
         )
         _check_biorep_source_overlap(rows, factor_columns, fieldnames, "LFQ runsheet")
-        lfq_repeated_ids = _lfq_repeated_sample_ids(rows)
+        if args.lfq_staged_runsheet:
+            with args.lfq_staged_runsheet.open(newline="", encoding="utf-8-sig") as handle:
+                original_rows = list(csv.DictReader(handle))
+            lfq_staged_names = {
+                _lfq_stage_key(row): f"{name}.mzML"
+                for row, name in zip(original_rows, staged_lfq_run_names(original_rows))
+                if name
+            }
+            _validate_lfq_manifest_filenames(rows, lfq_repeated_ids, lfq_staged_names)
+        else:
+            lfq_repeated_ids = _lfq_repeated_sample_ids(rows)
         if lfq_repeated_ids:
             _validate_lfq_manifest_filenames(rows, lfq_repeated_ids)
             print(
@@ -491,7 +513,7 @@ def main():
                 sys.exit(f"Error: Missing 'run' or 'Sample Name' column in input for row: {row}")
 
             input_file = (
-                _lfq_manifest_filename(row, lfq_repeated_ids)
+                _lfq_manifest_filename(row, lfq_repeated_ids, lfq_staged_names)
                 if mode == "LFQ"
                 else f"{sample_name}.mzML"
             )
@@ -538,7 +560,7 @@ def main():
             cond_name = _condition_name_from_factors(row, factor_columns) or "Experiment"
             cond_safe = _condition_from_factors(row, factor_columns) or "Experiment"
             exp_rows.append({
-                "file": _lfq_manifest_filename(row, lfq_repeated_ids),
+                "file": _lfq_manifest_filename(row, lfq_repeated_ids, lfq_staged_names),
                 "sample": sample,
                 "sample_name": sample_name_out,
                 "condition": cond_safe,

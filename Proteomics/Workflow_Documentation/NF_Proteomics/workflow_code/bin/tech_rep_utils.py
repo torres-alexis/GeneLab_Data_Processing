@@ -3,6 +3,27 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+
+def data_file_name(row: dict) -> str:
+    data_file = (row.get("data_file") or "").strip()
+    if data_file.startswith(("https://", "http://", "s3://")):
+        data_file = unquote(urlsplit(data_file).path)
+    return Path(data_file).name
+
+
+def staged_lfq_run_names(rows: list[dict]) -> list[str]:
+    sample_names = [(row.get("Sample Name") or "").strip() for row in rows]
+    counts = Counter(sample_names)
+    # Match remapLfqFractionIds in workflows/proteomics.nf.
+    return [
+        re.sub(r"\.mzml$", "", data_file_name(row), flags=re.IGNORECASE)
+        if name and counts[name] > 1 else name
+        for row, name in zip(rows, sample_names)
+    ]
 
 
 def parse_has_tech_reps(val) -> bool | None:

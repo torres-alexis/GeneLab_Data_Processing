@@ -2,6 +2,7 @@ process FRAGPIPE_METADATA_SETUP {
     input:
     val(ch_outdir)
     path(sheets)
+    path(original_lfq_sheet, stageAs: 'original/*')
 
     output:
     path("manifest*.tsv"), emit: manifest
@@ -15,8 +16,9 @@ process FRAGPIPE_METADATA_SETUP {
     def workflow_flag = params.fragpipe_workflow ? "--fragpipe_workflow ${params.fragpipe_workflow}" : ""
     def require_bio = params.require_bioreplicate == false ? "false" : "true"
     def sheet_flag = params.fragpipe_workflow?.contains('TMT') ? "--data_sheet ${sheets[0]} --sample_sheet ${sheets[1]}" : "--runsheet ${sheets[0]}"
+    def staged_sheet_flag = original_lfq_sheet ? "--lfq_staged_runsheet \"${original_lfq_sheet}\"" : ""
     """
-    runsheet_to_metadata.py ${sheet_flag} ${assay_suffix_flag} ${workflow_flag} --require_bioreplicate ${require_bio}
+    runsheet_to_metadata.py ${sheet_flag} ${staged_sheet_flag} ${assay_suffix_flag} ${workflow_flag} --require_bioreplicate ${require_bio}
 
     # Create output dir and copy input sheet(s) there for publishing
     mkdir -p sheets

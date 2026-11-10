@@ -79,6 +79,8 @@ def collect_processed_files(outdir, assay_suffix):
         "manifest*.tsv",
         "experiment_annotation*.tsv",
         "tech_reps_dropped.tsv",
+        "tech_reps_selected.csv",
+        "tech_reps_selected.tsv",
     ]))
     out.extend(collect_matches(os.path.join(outdir, "Proteome"), ["*.fa*"]))
     out.extend(collect_matches(os.path.join(outdir, "pmultiqc"), [
