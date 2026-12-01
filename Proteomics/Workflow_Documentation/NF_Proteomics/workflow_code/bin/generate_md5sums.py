@@ -25,13 +25,27 @@ def calculate_md5(filepath):
         return "ERROR"
 
 
+def walk_files(directory):
+    def raise_walk_error(error):
+        raise error
+
+    ancestors = {}
+    for root, _, files in os.walk(directory, followlinks=True, onerror=raise_walk_error):
+        real_root = os.path.realpath(root)
+        parents = ancestors.get(os.path.dirname(root), ())
+        if real_root in parents:
+            raise OSError(f"Directory symlink cycle: {root}")
+        ancestors[root] = parents + (real_root,)
+        yield root, files
+
+
 def collect_raw_files(outdir):
     """Published staging outputs: all regular files under RawData/."""
     raw_dir = os.path.join(outdir, "RawData")
     if not os.path.isdir(raw_dir):
         return []
     out = []
-    for root, _, files in os.walk(raw_dir):
+    for root, files in walk_files(raw_dir):
         for fn in files:
             fp = os.path.join(root, fn)
             if os.path.isfile(fp):
@@ -43,7 +57,7 @@ def collect_matches(base_dir, patterns):
     if not os.path.isdir(base_dir):
         return []
     out = []
-    for root, _, files in os.walk(base_dir):
+    for root, files in walk_files(base_dir):
         for fn in files:
             if any(fnmatch.fnmatch(fn, pattern) for pattern in patterns):
                 fp = os.path.join(root, fn)
