@@ -81,7 +81,7 @@ def remapLfqFractionIds(metas, is_tmt) {
     if (is_tmt) {
         return metas
     }
-    def counts = metas.countBy { it.id?.toString() }
+    def counts = metas.countBy { item -> item.id?.toString() }
     return metas.collect { meta ->
         def sid = meta.id?.toString()
         if (!sid || (counts[sid] ?: 0) <= 1) {
@@ -103,7 +103,7 @@ def existing_under(root, patterns) {
             hits = [file(p)]
         }
         as_list(hits).findAll { f -> f.exists() && f.isFile() }
-    }.unique { it.toString() }
+    }.unique { item -> item.toString() }
 }
 
 def require_under(root, patterns, label) {
@@ -180,21 +180,21 @@ workflow PROTEOMICS {
         // Handle accession and output directory naming
         if ( params.accession ) {
             GET_ACCESSIONS( params.accession, params.api_url )
-            osd_accession = GET_ACCESSIONS.out.accessions_txt.map { it.readLines()[0].trim() }
-            glds_accession = GET_ACCESSIONS.out.accessions_txt.map { it.readLines()[1].trim() }
+            osd_accession = GET_ACCESSIONS.out.accessions_txt.map { item -> item.readLines()[0].trim() }
+            glds_accession = GET_ACCESSIONS.out.accessions_txt.map { item -> item.readLines()[1].trim() }
             
             // Use OSD accession for output directory unless params.results_dir is provided
             if (params.results_dir) {
-                output_dir = output_dir.map { "$it/${params.results_dir}" }
+                output_dir = output_dir.map { outdir -> "$outdir/${params.results_dir}" }
             } else {
                 output_dir = output_dir.combine(osd_accession).map { outdir, osd -> "$outdir/$osd" }
             }
         } else {
             // No accession provided, use results_dir or default
             if (params.results_dir) {
-                output_dir = output_dir.map { "$it/${params.results_dir}" }
+                output_dir = output_dir.map { outdir -> "$outdir/${params.results_dir}" }
             } else {
-                output_dir = output_dir.map { "$it/results" }
+                output_dir = output_dir.map { item -> "$item/results" }
             }
         }
 
@@ -228,14 +228,14 @@ workflow PROTEOMICS {
                 if ( params.isa_archive == null ) {
                     FETCH_ISA( output_dir, osd_accession, glds_accession )
                     ISA_TO_RUNSHEET( output_dir, osd_accession, glds_accession, FETCH_ISA.out.isa_archive, ch_dp_tools_plugin )
-                    sheet = ISA_TO_RUNSHEET.out.runsheet.map { it.toString() }
+                    sheet = ISA_TO_RUNSHEET.out.runsheet.map { item -> item.toString() }
                     ch_published = ch_published
                         .mix(pub(FETCH_ISA.out.isa_archive, ch_root, 'Metadata'))
                         .mix(pub(ISA_TO_RUNSHEET.out.runsheet, ch_root, 'Metadata'))
                         .mix(pub(ISA_TO_RUNSHEET.out.isa_copy, ch_root, 'Metadata'))
                 } else {
                     ISA_TO_RUNSHEET( output_dir, osd_accession, glds_accession, file(params.isa_archive), ch_dp_tools_plugin )
-                    sheet = ISA_TO_RUNSHEET.out.runsheet.map { it.toString() }
+                    sheet = ISA_TO_RUNSHEET.out.runsheet.map { item -> item.toString() }
                     ch_published = ch_published
                         .mix(pub(ISA_TO_RUNSHEET.out.runsheet, ch_root, 'Metadata'))
                         .mix(pub(ISA_TO_RUNSHEET.out.isa_copy, ch_root, 'Metadata'))
@@ -288,7 +288,7 @@ workflow PROTEOMICS {
 
         // TMT: parse sample_sheet for organism etc. (sample-centric; same meta structure as runsheet)
         sample_sheet_rows = (is_tmt && params.sample_sheet)
-            ? Channel.fromPath(params.sample_sheet).flatMap { samplesheetToList(it, "$projectDir/schema_sample_sheet.json") }
+            ? Channel.fromPath(params.sample_sheet).flatMap { item -> samplesheetToList(item, "$projectDir/schema_sample_sheet.json") }
             : Channel.empty()
 
         // Organism from runsheet / sample_sheet (one per dataset). Used for reference table lookups.
@@ -353,7 +353,7 @@ workflow PROTEOMICS {
             .mix(pub(FRAGPIPE_METADATA_SETUP.out.sheets, ch_root, 'Metadata'))
 
         def fp_levels = params.fp_analyst_levels ?
-            params.fp_analyst_levels.toString().split(',')*.trim().findAll { it } :
+            params.fp_analyst_levels.toString().split(',')*.trim().findAll { item -> item } :
             (params.fragpipe_workflow?.startsWith('TMT') ? ['protein','gene','peptide','site'] : ['protein','peptide'])
         def tmt_quant = (params.fp_analyst_tmt_quant_type ?: 'abundance').toLowerCase().startsWith('ratio') ? 'ratio' : 'abundance'
 
@@ -384,7 +384,7 @@ workflow PROTEOMICS {
             COPY_INPUT(ch_out_dir, ch_src.local.map { meta -> tuple(meta, file(meta.data_file.toString())) })
             FETCH_INPUT(ch_out_dir, ch_src.remote.map { meta -> tuple(meta, meta.data_file.toString()) })
             ch_mzml = COPY_INPUT.out.mzml_files.mix(FETCH_INPUT.out.mzml_files)
-            RAWBEANS_QC_ALL(output_dir, ch_mzml.map { it[1] }.collect())
+            RAWBEANS_QC_ALL(output_dir, ch_mzml.map { item -> item[1] }.collect())
             ch_published = ch_published.mix(pub(RAWBEANS_QC_ALL.out.qc_report, ch_root, 'RawBeans'))
 
             ///////////////////////////////////////////////////////////
@@ -436,9 +436,9 @@ workflow PROTEOMICS {
                 ? ch_mzml
                     .map { meta, mzml -> tuple(meta.id.toString(), mzml) }
                     .join(samples_fp.map { m -> tuple(m.id.toString(), 1) }, by: 0)
-                    .map { id, mzml, fpMarker -> mzml }
+                    .map { _id, mzml, _fpMarker -> mzml }
                     .collect()
-                : ch_mzml.map { it[1] }.collect()
+                : ch_mzml.map { item -> item[1] }.collect()
 
             FRAGPIPE(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools, manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_METADATA_SETUP.out.experiment_annotation)
 
@@ -470,7 +470,7 @@ workflow PROTEOMICS {
             ch_vv = FRAGPIPE.out.msstats_csv.map { f -> tuple('fragpipe', f) }
 
             ch_fragpipe_output_dir = FRAGPIPE.out.fragpipe_manifest.map { fragpipe_manifest -> fragpipe_manifest.parent }
-            PMULTIQC(output_dir.map { it + "/pmultiqc" }, ch_fragpipe_output_dir)
+            PMULTIQC(output_dir.map { item -> item + "/pmultiqc" }, ch_fragpipe_output_dir)
             ch_pmultiqc_versions = PMULTIQC.out.versions
             ch_published = ch_published
                 .mix(pub(PMULTIQC.out.html, ch_root, 'pmultiqc'))
@@ -528,7 +528,7 @@ workflow PROTEOMICS {
             ch_vv = ch_msstats_csv.map { f -> tuple('fragpipe', f) }
 
             if (is_fp_workdir(fp_root)) {
-                PMULTIQC(output_dir.map { it + "/pmultiqc" }, Channel.value(fp_root))
+                PMULTIQC(output_dir.map { item -> item + "/pmultiqc" }, Channel.value(fp_root))
                 ch_pmultiqc_versions = PMULTIQC.out.versions
                 ch_published = ch_published
                     .mix(pub(PMULTIQC.out.html, ch_root, 'pmultiqc'))
@@ -565,25 +565,25 @@ workflow PROTEOMICS {
         ch_fp_analyst_inputs = Channel.empty()
         if (fp_levels.contains('protein')) {
             def ch_protein = params.fragpipe_workflow?.startsWith('TMT') ?
-                (tmt_quant == 'ratio' ? ch_ratio_protein : ch_abundance_protein).map { takeFirst(it) } :
+                (tmt_quant == 'ratio' ? ch_ratio_protein : ch_abundance_protein).map { item -> takeFirst(item) } :
                 ch_combined_protein
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_protein.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("protein", q, e) })
         }
         if (fp_levels.contains('peptide')) {
             def ch_peptide = params.fragpipe_workflow?.startsWith('TMT') ?
-                (tmt_quant == 'ratio' ? ch_ratio_peptide : ch_abundance_peptide).map { takeFirst(it) } :
+                (tmt_quant == 'ratio' ? ch_ratio_peptide : ch_abundance_peptide).map { item -> takeFirst(item) } :
                 ch_combined_peptide
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_peptide.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("peptide", q, e) })
         }
         if (params.fragpipe_workflow?.startsWith('TMT') && fp_levels.contains('gene')) {
-            def ch_gene = (tmt_quant == 'ratio' ? ch_ratio_gene : ch_abundance_gene).map { takeFirst(it) }
+            def ch_gene = (tmt_quant == 'ratio' ? ch_ratio_gene : ch_abundance_gene).map { item -> takeFirst(item) }
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_gene.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("gene", q, e) })
         }
         if (params.fragpipe_workflow?.startsWith('TMT') && fp_levels.contains('site')) {
-            def ch_site = (tmt_quant == 'ratio' ? ch_ratio_single_site : ch_abundance_single_site).map { takeFirst(it) }
+            def ch_site = (tmt_quant == 'ratio' ? ch_ratio_single_site : ch_abundance_single_site).map { item -> takeFirst(item) }
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_site.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("site", q, e) })
         }
@@ -591,12 +591,12 @@ workflow PROTEOMICS {
         ch_msstats_in = ch_msstats_csv
         if (do_drop) {
             ch_drop_in = ch_msstats_csv.map { f -> tuple('msstats', f) }
-            ch_drop_in = ch_drop_in.mix(ch_fp_analyst_inputs.map { kind, q, e -> tuple(kind, q) })
+            ch_drop_in = ch_drop_in.mix(ch_fp_analyst_inputs.map { kind, q, _e -> tuple(kind, q) })
             DROP_DECOYS_CONTAMS(ch_drop_in)
-            ch_msstats_in = DROP_DECOYS_CONTAMS.out.cleaned.filter { it[0] == 'msstats' }.map { it[1] }
+            ch_msstats_in = DROP_DECOYS_CONTAMS.out.cleaned.filter { item -> item[0] == 'msstats' }.map { item -> item[1] }
             ch_fp_analyst_inputs = ch_fp_analyst_inputs
-                .map { kind, q, e -> tuple(kind, e) }
-                .join(DROP_DECOYS_CONTAMS.out.cleaned.filter { it[0] != 'msstats' })
+                .map { kind, _q, e -> tuple(kind, e) }
+                .join(DROP_DECOYS_CONTAMS.out.cleaned.filter { item -> item[0] != 'msstats' })
                 .map { kind, e, q -> tuple(kind, q, e) }
         }
 
@@ -695,7 +695,7 @@ workflow PROTEOMICS {
         }
         ch_protocol_reference_table = Channel.value(staged_proteome && !params.uniprot_id && !params.reference_proteome ? (params.reference_table?.toString() ?: '') : '')
         ch_protocol_reference_proteome = Channel.value(staged_proteome ? (params.reference_proteome?.toString() ?: '') : '')
-        ch_used_proteome = proteome.map { it.toString() }.ifEmpty('')
+        ch_used_proteome = proteome.map { item -> item.toString() }.ifEmpty('')
         GENERATE_PROCESSED_PROTOCOL(
             ch_out_dir,
             SOFTWARE_VERSIONS.out.software_versions,
