@@ -1,5 +1,6 @@
 process GENERATE_MD5SUMS {
     tag { type }
+    cache false
 
     input:
         tuple val(ch_outdir), val(type), path(processing_info)
