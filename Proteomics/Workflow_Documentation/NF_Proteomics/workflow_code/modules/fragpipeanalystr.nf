@@ -37,11 +37,11 @@ process FRAGPIPEANALYSTR {
     def imputation_shift = params.fp_analyst_imputation_shift != null ? params.fp_analyst_imputation_shift : 1.8
     def imputation_scale = params.fp_analyst_imputation_scale != null ? params.fp_analyst_imputation_scale : 0.3
     def qc_plot_data = (params.fp_analyst_qc_plot_data != null && params.fp_analyst_qc_plot_data != '') ? params.fp_analyst_qc_plot_data.toString().toLowerCase() : 'nonimputed'
-    def sample_cvs_full_range = (params.fp_analyst_sample_cvs_full_range == true || params.fp_analyst_sample_cvs_full_range == 'true') ? 'true' : 'false'
-    def volcano_display_names = (params.fp_analyst_volcano_display_names == true || params.fp_analyst_volcano_display_names == 'true') ? 'true' : 'false'
-    def volcano_show_gene = (params.fp_analyst_volcano_show_gene == true || params.fp_analyst_volcano_show_gene == 'true') ? 'true' : 'false'
+    def sample_cvs_full_range = params.fp_analyst_sample_cvs_full_range ? 'true' : 'false'
+    def volcano_display_names = params.fp_analyst_volcano_display_names ? 'true' : 'false'
+    def volcano_show_gene = params.fp_analyst_volcano_show_gene ? 'true' : 'false'
     def assay_suffix = (params.assay_suffix != null && params.assay_suffix != '') ? params.assay_suffix.toString() : ''
-    def fp_zip = (params.fp_analyst_zip == true || params.fp_analyst_zip == 'true') ? 'true' : 'false'
+    def fp_zip = params.fp_analyst_zip ? 'true' : 'false'
     def min_global = params.fp_analyst_min_global_appearance != null ? params.fp_analyst_min_global_appearance : 0
     def min_cond = params.fp_analyst_min_appearance_one_cond != null ? params.fp_analyst_min_appearance_one_cond : 50
     def lfq_type_arg = (mode == 'TMT') ? '' : "--lfq_type \"${lfq_type}\""

@@ -14,7 +14,7 @@ process GET_PROTEOME {
     def reviewed_uniprot_ids = ['UP000006548', 'UP000005640', 'UP000000589']
     def uid = params.uniprot_id?.toString()?.toUpperCase()
     def use_reviewed = (params.philosopher_reviewed != null)
-        ? params.philosopher_reviewed.toString().toBoolean()
+        ? params.philosopher_reviewed
         : (uid in reviewed_uniprot_ids)
     def reviewed_flag = use_reviewed ? '--reviewed' : ''
     def isoforms_flag = params.philosopher_isoforms ? '--isoform' : ''
