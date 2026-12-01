@@ -29,8 +29,12 @@ process GET_PROTEOME {
     # Use Philosopher to download and prepare proteome database from UniProt
     # See: https://github.com/Nesvilab/philosopher/wiki/Database
     
-    FP_BASE=\$(ls -d /fragpipe_bin/fragpipe-*/fragpipe-*/ 2>/dev/null | head -1)
+    FP_BASE="${params.fragpipe_home ?: ''}"
+    if [ -z "\$FP_BASE" ]; then
+        FP_BASE=\$(ls -d /fragpipe_bin/fragpipe-*/fragpipe-*/ 2>/dev/null | head -1)
+    fi
     [ -z "\$FP_BASE" ] && { echo "ERROR: FragPipe not found under /fragpipe_bin/fragpipe-*/" >&2; exit 1; }
+    FP_BASE="\${FP_BASE%/}/"
     PHILO=\$(ls \${FP_BASE%/}/tools/Philosopher/philosopher-v* 2>/dev/null | head -1)
     [ -z "\$PHILO" ] && { echo "ERROR: Philosopher not found" >&2; exit 1; }
     

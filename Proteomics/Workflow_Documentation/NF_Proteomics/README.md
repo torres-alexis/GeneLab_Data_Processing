@@ -486,6 +486,15 @@ The GeneLab Proteomics Processing Pipeline and Workflow software also makes use 
 **Contributors:**  
 [STUB]
 
+## Conda and Mamba (optional)
+
+Use `-profile conda,local` or `-profile mamba,local`. The core recipe covers Python and shell helpers. Override it with `--conda_core /absolute/environment/prefix` to reuse an existing environment. Use an absolute `conda.cacheDir` in a custom config for a shared cache.
+
+Specialized processes require prepared environments, supplied as absolute prefixes or YAML files: `--conda_dp_tools`, `--conda_fragpipe`, `--conda_rawbeans`, `--conda_pmultiqc`, `--conda_fpar`, `--conda_msstats`, `--conda_msstatstmt`, and `--conda_msstatsptm`. Only environments for processes reached by the selected entry point are required. Match the versions in `conf/by_docker_image.config`; these profiles do not install vendor applications or change scientific parameters.
+
+For FragPipe processes, also set `--fragpipe_home` to the installation containing `bin/fragpipe` and `tools/`, and supply `--fragpipe_tools` as usual. The environment must provide Java and the other required executables. Prepared environments must match the execution host architecture. Container profiles remain available; Conda is not the default.
+
+
 ## Review checkpoint
 
 The [2026-11-06 comprehensive review](../../Review/REVIEW_2026-11-06.md) records the fixes, focused checks, historical output staging and unresolved release gates for this branch. This review is not scientific or NASA release approval.

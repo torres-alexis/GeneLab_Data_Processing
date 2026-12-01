@@ -50,8 +50,12 @@ process FRAGPIPE {
         bash ${projectDir}/bin/tmt_stage_by_plex.sh ${manifest} experiment_annot.tsv ${tmt_label}
     fi
     
-    FP_BASE=\$(ls -d /fragpipe_bin/fragpipe-*/fragpipe-*/ 2>/dev/null | head -1)
+    FP_BASE="${params.fragpipe_home ?: ''}"
+    if [ -z "\$FP_BASE" ]; then
+        FP_BASE=\$(ls -d /fragpipe_bin/fragpipe-*/fragpipe-*/ 2>/dev/null | head -1)
+    fi
     [ -z "\$FP_BASE" ] && { echo "ERROR: FragPipe not found under /fragpipe_bin/fragpipe-*/" >&2; exit 1; }
+    FP_BASE="\${FP_BASE%/}/"
     
     # Run FragPipe in headless mode
     "\${FP_BASE}bin/fragpipe" \\

@@ -5,6 +5,52 @@
   "description": "Nextflow workflow for GL-DPPD-[LFQ-MBR], GL-DPPD-[TMT10], GL-DPPD-[TMT16], and GL-DPPD-[TMT16-phospho].",
   "type": "object",
   "$defs": {
+    "conda_options": {
+      "title": "Conda environments",
+      "type": "object",
+      "properties": {
+        "conda_core": {
+          "type": "string",
+          "description": "Prepared core Conda environment prefix or YAML file."
+        },
+        "conda_dp_tools": {
+          "type": "string",
+          "description": "Prepared dp_tools Conda environment prefix or YAML file."
+        },
+        "conda_fragpipe": {
+          "type": "string",
+          "description": "Prepared fragpipe Conda environment prefix or YAML file."
+        },
+        "conda_rawbeans": {
+          "type": "string",
+          "description": "Prepared rawbeans Conda environment prefix or YAML file."
+        },
+        "conda_pmultiqc": {
+          "type": "string",
+          "description": "Prepared pmultiqc Conda environment prefix or YAML file."
+        },
+        "conda_fpar": {
+          "type": "string",
+          "description": "Prepared fpar Conda environment prefix or YAML file."
+        },
+        "conda_msstats": {
+          "type": "string",
+          "description": "Prepared msstats Conda environment prefix or YAML file."
+        },
+        "conda_msstatstmt": {
+          "type": "string",
+          "description": "Prepared msstatstmt Conda environment prefix or YAML file."
+        },
+        "conda_msstatsptm": {
+          "type": "string",
+          "description": "Prepared msstatsptm Conda environment prefix or YAML file."
+        },
+        "fragpipe_home": {
+          "type": "string",
+          "description": "FragPipe installation directory containing bin/fragpipe and tools/."
+        }
+      }
+    },
     "input": {
       "title": "Input",
       "type": "object",
@@ -394,6 +440,7 @@
     }
   },
   "allOf": [
+    { "$ref": "#/$defs/conda_options" },
     { "$ref": "#/$defs/input" },
     { "$ref": "#/$defs/database" },
     { "$ref": "#/$defs/fragpipe_analyst" },
