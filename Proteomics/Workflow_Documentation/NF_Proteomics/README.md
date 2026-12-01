@@ -451,6 +451,14 @@ The outputs of the post-processing workflow are described below:
 
 ---
 
+## Conda and Mamba (optional)
+
+Use `-profile conda,local` or `-profile mamba,local`. The core recipe covers Python and shell helpers. Override it with `--conda_core /absolute/environment/prefix` to reuse an existing environment. Use an absolute `conda.cacheDir` in a custom config for a shared cache.
+
+Specialized processes require prepared environments, supplied as absolute prefixes or YAML files: `--conda_dp_tools`, `--conda_fragpipe`, `--conda_rawbeans`, `--conda_pmultiqc`, `--conda_fpar`, `--conda_msstats`, `--conda_msstatstmt`, and `--conda_msstatsptm`. Only environments for processes reached by the selected entry point are required. Match the versions in `conf/by_docker_image.config`; these profiles do not install vendor applications or change scientific parameters.
+
+For FragPipe processes, also set `--fragpipe_home` to the installation containing `bin/fragpipe` and `tools/`, and supply `--fragpipe_tools` as usual. The environment must provide Java and the other required executables. Prepared environments must match the execution host architecture. Container profiles remain available; Conda is not the default.
+
 # Licenses
 
 The software for the Proteomics pipeline and workflow is released under the [NASA Open Source Agreement (NOSA) Version 1.3](../../../Licenses/Proteomics_NOSA_License.pdf).
