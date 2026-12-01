@@ -21,7 +21,7 @@ process PMULTIQC {
     
     # Create versions.yml
     echo '"${task.process}":' > versions.yml
-    echo '    multiqc: '\$(/usr/local/bin/multiqc --version 2>&1 | sed 's/multiqc, version //' || echo 'unknown') >> versions.yml
-    echo '    pmultiqc: '\$(/usr/local/bin/multiqc --pmultiqc-version 2>&1 | sed 's/pmultiqc, version //' || echo 'unknown') >> versions.yml
+    echo '    multiqc: '\$(multiqc --version 2>&1 | sed 's/multiqc, version //' || echo 'unknown') >> versions.yml
+    echo '    pmultiqc: '\$(multiqc --pmultiqc-version 2>&1 | sed 's/pmultiqc, version //' || echo 'unknown') >> versions.yml
     """
 }
