@@ -3,10 +3,10 @@ process FILTER_TECH_REPS {
 
     input:
         val ch_outdir
-        path sheet_file
+        path sheet_file, stageAs: 'input/*'
 
     output:
-        path("original/${sheet_file.name}"), emit: original
+        path("original/*"), emit: original
         path('filtered_sheet.csv'), emit: filtered
         path('publish/filtered_sheet.csv'), emit: filtered_publish, optional: true
         path('tech_reps_dropped.tsv'), emit: drop_log, optional: true
@@ -15,7 +15,7 @@ process FILTER_TECH_REPS {
     def mode = params.fragpipe_workflow?.startsWith('TMT') ? 'tmt' : 'lfq'
     """
     mkdir -p original
-    cp "${sheet_file}" "original/${sheet_file.name}"
+    cp "${sheet_file}" original/
 
     filter_tech_reps.py \\
         --mode ${mode} \\
