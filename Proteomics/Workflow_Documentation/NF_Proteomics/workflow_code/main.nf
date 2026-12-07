@@ -1,3 +1,22 @@
+params {
+    require_bioreplicate: Boolean
+    philosopher_reviewed: Boolean?
+    philosopher_isoforms: Boolean
+    philosopher_contaminants: Boolean
+    philosopher_decoys: Boolean
+    drop_decoys_contams: Boolean
+    keep_decoys_contams: Boolean
+    fp_analyst_sample_cvs_full_range: Boolean
+    fp_analyst_volcano_display_names: Boolean
+    fp_analyst_volcano_show_gene: Boolean
+    fp_analyst_zip: Boolean
+    clean_paths: Boolean
+    skip_vv: Boolean
+    post_processing: Boolean
+    version: Boolean
+    help: Boolean
+}
+
 // main.nf
 
 include { PROTEOMICS } from './workflows/proteomics.nf'

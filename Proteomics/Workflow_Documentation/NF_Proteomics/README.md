@@ -344,7 +344,9 @@ nextflow run NF_PPP_1.0.0/main.nf \
 * `--fp_analyst_sample_cvs_full_range` - Sample CVs: full range or 0-1 (type: boolean, default: false)
 * `--fp_analyst_volcano_display_names` - Display names on significant volcano points (type: boolean, default: true)
 * `--fp_analyst_volcano_show_gene` - Show gene names (true) or protein/peptide ID (false) in volcano (type: boolean, default: true)
+* `--fp_analyst_zip` - Write ZIP archives for the FragPipeAnalystR plots (type: boolean, default: true)
 * `--multiqc_config` - Path to MultiQC config (type: string, default: conf/multiqc.config)
+* `--clean_paths` - Remove local paths from published artifacts during post-processing (type: boolean, default: true)
 * `--reference_table` - Path or URL to GeneLab Reference Annotations table for organism lookup (type: string, default: [GL-DPPD-7110-A_annotations.csv](https://raw.githubusercontent.com/nasa/GeneLab_Data_Processing/refs/heads/master/GeneLab_Reference_Annotations/Pipeline_GL-DPPD-7110_Versions/GL-DPPD-7110-A/GL-DPPD-7110-A_annotations.csv)). Resolves pinned `proteome` FASTA and `genelab_annots_link` from runsheet/sample-sheet `organism` when `--uniprot_id` and `--reference_proteome` are unset.
 * `--gene_annotations_file` - Override: direct path/URL to gene annotations table (type: string, default: null)
 * `--assay_suffix` - Suffix to append to output filenames (type: string, default: "_GLProteomics")
