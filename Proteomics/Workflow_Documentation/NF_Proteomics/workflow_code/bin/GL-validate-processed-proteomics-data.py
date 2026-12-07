@@ -49,12 +49,13 @@ def check_nonempty_file(path, log, required=True):
     return True
 
 
-def check_nonempty_glob(pattern, log, required=True):
-    matches = sorted(glob.glob(pattern, recursive=True))
+def check_nonempty_glob(directory, pattern, log, required=True):
+    matches = sorted(glob.glob(os.path.join(glob.escape(directory), pattern), recursive=True))
     if not matches:
+        path_pattern = os.path.join(directory, pattern)
         if required:
-            fail(f"missing file matching: {pattern}", log)
-        warn(f"missing file matching: {pattern}", log)
+            fail(f"missing file matching: {path_pattern}", log)
+        warn(f"missing file matching: {path_pattern}", log)
         return []
     for path in matches:
         check_nonempty_file(path, log, required=required)
@@ -122,7 +123,7 @@ def main():
 
         fragpipe = os.path.join(outdir, "FragPipe")
         if os.path.isdir(fragpipe):
-            fp_zip = glob.glob(os.path.join(fragpipe, f"fragpipe{suffix}.zip"))
+            fp_zip = glob.glob(os.path.join(glob.escape(fragpipe), f"fragpipe{suffix}.zip"))
             tables = []
             for pat in (
                 "combined_protein.tsv",
@@ -130,7 +131,7 @@ def main():
                 "abundance_protein*.tsv",
                 "msstats.csv",
             ):
-                tables.extend(glob.glob(os.path.join(fragpipe, pat)))
+                tables.extend(glob.glob(os.path.join(glob.escape(fragpipe), pat)))
             if not fp_zip and not tables:
                 fail("FragPipe/ exists but no fragpipe zip or combined/tmt/msstats tables", log)
             for path in fp_zip + tables:
@@ -140,7 +141,7 @@ def main():
         for qc_dir in ("pmultiqc", "MultiQC"):
             d = os.path.join(outdir, qc_dir)
             if os.path.isdir(d):
-                check_nonempty_glob(os.path.join(d, f"multiqc*{suffix}*"), log, required=False)
+                check_nonempty_glob(d, f"multiqc*{suffix}*", log, required=False)
 
         # MSstats / MSstatsTMT
         comparison_files = []
@@ -150,14 +151,15 @@ def main():
         ):
             d = os.path.join(outdir, dirname)
             if os.path.isdir(d):
-                comparison_files.extend(check_nonempty_glob(os.path.join(d, pat), log, required=True))
+                comparison_files.extend(check_nonempty_glob(d, pat, log, required=True))
 
         # FPAR
         fpar = os.path.join(outdir, "FragPipeAnalystR")
         de_files = []
         if os.path.isdir(fpar):
             de_files = check_nonempty_glob(
-                os.path.join(fpar, "**", f"DE_results_*{suffix}.csv"),
+                fpar,
+                os.path.join("**", f"DE_results_*{suffix}.csv"),
                 log,
                 required=True,
             )
@@ -179,11 +181,13 @@ def main():
             processing_info_dir = os.path.join(outdir, "processing_info")
             check_nonempty_file(os.path.join(processing_info_dir, "samples.txt"), log)
             check_nonempty_glob(
-                os.path.join(processing_info_dir, f"nextflow_processing_info*{suffix}.txt"),
+                processing_info_dir,
+                f"nextflow_processing_info*{suffix}.txt",
                 log,
             )
             check_nonempty_glob(
-                os.path.join(processing_info_dir, f"nextflow_run_command*{suffix}.txt"), log
+                processing_info_dir,
+                f"nextflow_run_command*{suffix}.txt", log
             )
 
             check_nonempty_file(os.path.join(outdir, "GeneLab", f"raw_md5sum{suffix}.tsv"), log)

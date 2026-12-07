@@ -26,9 +26,10 @@ def pub(ch, root, dir) {
 // Needs processing_info/{nextflow_processing_info,nextflow_run_command,samples}* after the main run.
 workflow POST_PROCESSING {
     main:
-        processed_dir = "${params.output_dir}/${params.results_dir ?: (params.accession ?: 'results')}"
-        ch_processed_directory = Channel.fromPath(processed_dir, type: 'dir', checkIfExists: true)
-        ch_processing_info = Channel.fromPath("${processed_dir}/processing_info", type: 'dir', checkIfExists: true)
+        results_dir = (params.results_dir ?: params.accession ?: 'results').toString()
+        processed_dir = file("${params.output_dir}/${results_dir}", glob: false).normalize()
+        ch_processed_directory = Channel.fromPath(processed_dir, type: 'dir', checkIfExists: true, glob: false)
+        ch_processing_info = Channel.fromPath(processed_dir.resolve('processing_info'), type: 'dir', checkIfExists: true, glob: false)
 
         if( params.clean_paths ) {
             CLEAN_PATHS( channel.value(processed_dir) )
@@ -58,7 +59,7 @@ workflow POST_PROCESSING {
             ch_processed_md5
         )
 
-        ch_root = Channel.value((params.results_dir ?: (params.accession ?: 'results')).toString())
+        ch_root = Channel.value(results_dir)
         ch_published = pub(PACKAGE_PROCESSING_INFO.out.zip, ch_root, 'GeneLab')
             .mix(pub(GENERATE_MD5SUMS.out.md5sum, ch_root, 'GeneLab'))
             .mix(pub(VALIDATE_PROCESSING.out.validation_log, ch_root, 'GeneLab'))

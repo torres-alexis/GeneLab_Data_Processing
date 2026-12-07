@@ -8,8 +8,9 @@ process GENERATE_MD5SUMS {
         path("*md5sum${params.assay_suffix}.tsv"), emit: md5sum
 
     script:
+        def processed_dir_arg = "'" + ch_outdir.toString().replace("'", "'\\''") + "'"
         def assay_suffix_arg = params.assay_suffix ? "--assay_suffix ${params.assay_suffix}" : ""
         """
-        generate_md5sums.py --outdir ${ch_outdir} ${assay_suffix_arg} --${type}
+        generate_md5sums.py --outdir ${processed_dir_arg} ${assay_suffix_arg} --${type}
         """
 }
