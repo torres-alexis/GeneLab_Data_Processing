@@ -4,12 +4,12 @@
 
 ---
 
-**Date:** September 28, 2026  
-**Revision:** A  
-**Document Number:** GL-DPPD-[STUB]-A  
+**Date:** [STUB]  
+**Revision:** -  
+**Document Number:** GL-DPPD-[STUB]  
 
 **Submitted by:**  
-Alexis Torres (GeneLab Data Processing Team)  
+Alexis Torres, [STUB] (GeneLab Data Processing Team)  
 
 **Approved by:**  
 [STUB]

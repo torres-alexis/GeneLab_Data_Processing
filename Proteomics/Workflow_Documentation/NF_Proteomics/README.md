@@ -471,7 +471,7 @@ The GeneLab Proteomics Processing Pipeline and Workflow software also makes use 
 [STUB]
 
 **Maintained by:**  
-[STUB]
+Alexis Torres
 
 **Contributors:**  
 [STUB]

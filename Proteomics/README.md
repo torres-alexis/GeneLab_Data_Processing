@@ -65,8 +65,7 @@ The "GeneLab Proteomics Processing Pipeline and Workflow" software also makes us
 
 ---
 **Developed by:**  
-Amanda Saravia-Butler    
-Alexis Torres  
+[STUB]
 
 **Maintained by:**  
 Alexis Torres
