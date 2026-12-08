@@ -634,10 +634,10 @@ workflow PROTEOMICS {
             }
             ch_msstats_protein = params.msstats_protein_csv
                 ? Channel.fromPath(params.msstats_protein_csv, checkIfExists: true)
-                : Channel.fromPath('/dev/null')
+                : Channel.fromPath("NO_FILE")
             ch_msstats_protein_annot = params.msstats_protein_annotation
                 ? Channel.fromPath(params.msstats_protein_annotation, checkIfExists: true)
-                : Channel.fromPath('/dev/null')
+                : Channel.fromPath("NO_FILE")
             MSSTATSTMTPTM(
                 output_dir,
                 FRAGPIPE_METADATA_SETUP.out.msstats_tmt_annotation,
