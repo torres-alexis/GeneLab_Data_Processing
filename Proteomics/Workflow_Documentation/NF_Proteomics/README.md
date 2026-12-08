@@ -386,7 +386,19 @@ nextflow run NF_PPP_1.0.0/main.nf \
    - Output:
      - **GeneLab/software_versions_GLProteomics.md** (markdown table of software versions used in the workflow)
      - GeneLab/processed_data_protocol_GLProteomics.txt (processed-data protocol text)
-     - VV_Logs/VV_log_fragpipe_GLProteomics.csv, VV_log_msstats_GLProteomics.csv (or VV_log_msstatstmt_GLProteomics.csv), VV_log_fpar_*_GLProteomics.csv, VV_log_final_GLProteomics.csv, VV_log_final_only_issues_GLProteomics.csv (between-step V&V + combine; skipped if `--skip_vv`)
+
+**V&V modules**
+
+- Output:
+  - VV_Logs/VV_log_final_GLProteomics.csv (table containing V&V flags for all checks performed)
+  - VV_Logs/VV_log_final_only_issues_GLProteomics.csv (table containing V&V flags for errors and halts)
+  - VV_Logs/VV_log_fragpipe_GLProteomics.csv (table containing V&V flags for FragPipe output checks)
+  - VV_Logs/VV_log_msstats_GLProteomics.csv (table containing V&V flags for MSstats comparison checks in LFQ-MBR)
+  - VV_Logs/VV_log_msstatstmt_GLProteomics.csv (table containing V&V flags for MSstatsTMT comparison checks in TMT workflows)
+  - VV_Logs/VV_log_fpar_protein_GLProteomics.csv (table containing V&V flags for FragPipeAnalystR protein output checks)
+  - VV_Logs/VV_log_fpar_gene_GLProteomics.csv (table containing V&V flags for FragPipeAnalystR gene output checks)
+  - VV_Logs/VV_log_fpar_peptide_GLProteomics.csv (table containing V&V flags for FragPipeAnalystR peptide output checks)
+  - VV_Logs/VV_log_fpar_site_GLProteomics.csv (table containing V&V flags for FragPipeAnalystR site output checks)
 
 <br>
 
