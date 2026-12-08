@@ -16,7 +16,7 @@ CURDIR=$(pwd)
 
 mkdir -p $OUTDIR
 
-cat ${CONFILE}|grep 'container'|perl -lane 'if ( $_=~/container\s*=\s*["'\''](\S+)["'\'']/ ) { print $1 unless ( $1=~/^\s*$/ or $1=~/\.sif/ or $1=~/\.img/ ) ; }' > $TMPFILE
+grep -v '^[[:space:]]*//' "$CONFILE" | perl -lane 'if ( $_=~/container\s*=\s*["'\''](\S+)["'\'']/ ) { print $1 unless ( $1=~/^\s*$/ or $1=~/\.sif/ or $1=~/\.img/ ) ; }' > $TMPFILE
 
 cd ${OUTDIR}
 
