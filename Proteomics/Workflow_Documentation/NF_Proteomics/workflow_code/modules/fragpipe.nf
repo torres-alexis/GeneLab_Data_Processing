@@ -11,7 +11,7 @@ process FRAGPIPE {
     path(experiment_annotation, name: 'experiment_annot.tsv')
 
     output:
-    path("output/fragpipe-files.fp-manifest"), emit: fragpipe_manifest
+    path("output"), emit: fragpipe_output_dir
     path("versions.yml"), emit: versions
     // LFQ / shared
     path("output/msstats.csv"), emit: msstats_csv, optional: true
@@ -68,6 +68,7 @@ process FRAGPIPE {
 
     # After FragPipe runs, move run products into output/ (inputs and runtime dirs stay behind)
     mkdir output
+    mv fragpipe-files.fp-manifest output/
     for item in *; do
         if [[ "\${item}" == "output" ]] || \\
            [[ "\${item}" == "versions.yml" ]] || \\

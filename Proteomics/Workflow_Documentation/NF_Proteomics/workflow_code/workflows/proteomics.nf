@@ -439,7 +439,7 @@ workflow PROTEOMICS {
                 FRAGPIPE_INITIAL_METADATA(output_dir, ch_initial_sheets, ch_original_lfq_sheet)
                 FRAGPIPE_INITIAL(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools,
                     FRAGPIPE_INITIAL_METADATA.out.manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_INITIAL_METADATA.out.experiment_annotation)
-                SELECT_TECH_REPS(sheet_in, FRAGPIPE_INITIAL.out.fragpipe_manifest.map { fp_manifest -> fp_manifest.parent })
+                SELECT_TECH_REPS(sheet_in, FRAGPIPE_INITIAL.out.fragpipe_output_dir)
                 sheet_fp = SELECT_TECH_REPS.out.selected
                 ch_published = ch_published.mix(pub(SELECT_TECH_REPS.out.audit, ch_root, 'Metadata'))
             }
@@ -495,7 +495,7 @@ workflow PROTEOMICS {
                 .mix(pub(FRAGPIPE.out.msstats_ptm_csv, ch_root, 'FragPipe'))
             ch_vv = FRAGPIPE.out.msstats_csv.map { f -> tuple('fragpipe', f) }
 
-            ch_fragpipe_output_dir = FRAGPIPE.out.fragpipe_manifest.map { fragpipe_manifest -> fragpipe_manifest.parent }
+            ch_fragpipe_output_dir = FRAGPIPE.out.fragpipe_output_dir
             PMULTIQC(output_dir.map { item -> item + "/pmultiqc" }, ch_fragpipe_output_dir)
             ch_pmultiqc_versions = PMULTIQC.out.versions
             ch_published = ch_published
