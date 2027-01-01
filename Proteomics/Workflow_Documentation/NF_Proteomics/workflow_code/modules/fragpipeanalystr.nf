@@ -53,8 +53,7 @@ process FRAGPIPEANALYSTR {
     # Create output directory
     mkdir -p output/
 
-    # GeneLab CLI for FragPipeAnalystR (R package); script lives under workflow projectDir (container bind)
-    Rscript ${projectDir}/bin/FragPipeAnalystR_main.R \\
+    FragPipeAnalystR_main.R \\
         --experiment_annotation "${experiment_annotation}" \\
         --quantification_file "${quantification_file}" \\
         --mode "${mode}" \\

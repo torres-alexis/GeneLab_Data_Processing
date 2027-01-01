@@ -1,4 +1,4 @@
-#!/usr/bin/Rscript
+#!/usr/bin/env Rscript
 # FragPipeAnalystR downstream analysis main script 
 
 library(optparse)
@@ -141,6 +141,7 @@ if (is.null(opt$experiment_annotation) || is.null(opt$quantification_file) || is
 }
 mode <- .oneof(opt$mode, c("LFQ", "TMT", "DIA"), "mode")
 level <- .oneof(opt$level, c("protein", "peptide", "gene", "site", "glycan"), "level")
+de_fdr <- .oneof(opt$de_fdr, c("Benjamini Hochberg", "Local and tail area-based"), "de_fdr")
 
 output_dir <- normalizePath(opt$output_dir, mustWork = FALSE)
 if (!dir.exists(output_dir)) dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
@@ -185,6 +186,7 @@ writeLines(c(
   paste("min_appearance_one_condition:", opt$min_appearance_one_condition),
   paste("de_alpha:", opt$de_alpha),
   paste("de_lfc:", opt$de_lfc),
+  paste("de_fdr:", de_fdr),
   paste("enrichment_database:", opt$enrichment_database),
   paste("enrichment_direction: Up,Down"),
   paste("gsea_database:", opt$gsea_database),
@@ -538,11 +540,15 @@ sample_fname <- paste0("SampleTable", assay_suffix, ".csv")
 write.csv(sample_table, file.path(output_dir, sample_fname), row.names = FALSE)
 cat("Sample table saved:", sample_fname, "(", nrow(sample_table), "rows)\n")
 
-# --- DE (FragPipeAnalystR: test_limma, add_rejections) ---
+# --- DE (FragPipeAnalystR: test_limma, test_diff, add_rejections) ---
 conditions <- sort(unique(as.character(colData(imputed_se)$condition)))
 pairwise_pairs <- utils::combn(conditions, 2)
 manual_contrasts <- apply(pairwise_pairs, 2, function(col) paste(col[2], col[1], sep = "_vs_"))
-de_se <- test_limma(imputed_se, type = "manual", test = manual_contrasts)
+if (de_fdr == "Local and tail area-based") {
+  de_se <- test_diff(imputed_se, type = "manual", test = manual_contrasts)
+} else {
+  de_se <- test_limma(imputed_se, type = "manual", test = manual_contrasts)
+}
 de_se <- add_rejections(de_se, alpha = de_alpha, lfc = de_lfc)
 # TMT gene-level: symbol in Index; protein reports already have Gene.
 rd_de <- colnames(rowData(de_se))
