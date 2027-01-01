@@ -324,7 +324,7 @@ summarized_conditions <- function(quant_obj) {
   } else {
     stop("PTM ProteinLevelData missing Condition/Group column")
   }
-  conds <- sort(unique(pld[[col]]))
+  conds <- as.character(sort(unique(pld[[col]])))
   conds[!is.na(conds) & conds != "" & !conds %in% c("Empty", "Norm")]
 }
 
