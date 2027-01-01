@@ -60,7 +60,7 @@ Alexis Torres, [STUB] (GeneLab Data Processing Team)
 |Philosopher|5.1.3|[https://philosopher.nesvilab.org/](https://philosopher.nesvilab.org/)|
 |FragPipe|24.0|[https://fragpipe.nesvilab.org/](https://fragpipe.nesvilab.org/)|
 |MultiQC|1.35|[https://multiqc.info/](https://multiqc.info/)|
-|pmultiqc|0.0.48|[https://github.com/bigbio/pmultiqc](https://github.com/bigbio/pmultiqc)|
+|pmultiqc|0.0.49|[https://github.com/bigbio/pmultiqc](https://github.com/bigbio/pmultiqc)|
 |R|4.5.2|[https://www.r-project.org/](https://www.r-project.org/)|
 |MSstatsTMT|2.18.0|[https://msstats.org/](https://msstats.org/)|
 |MSstatsPTM|2.12.0|[https://msstats.org/](https://msstats.org/)|
