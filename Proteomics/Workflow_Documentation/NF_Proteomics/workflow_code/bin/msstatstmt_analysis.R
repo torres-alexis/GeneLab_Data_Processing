@@ -22,7 +22,8 @@ assay_suffix <- if (length(args) > 3) args[4] else ""
 
 if (!grepl("/$", rootDir)) rootDir <- paste0(rootDir, "/")
 
-annotation <- read.csv(msstats_tmt_annotation_path, sep = "\t", stringsAsFactors = FALSE, check.names = FALSE)
+annotation <- read.csv(msstats_tmt_annotation_path, sep = "\t", stringsAsFactors = FALSE,
+                       check.names = FALSE, colClasses = c(Run = "character"))
 required <- c("Run", "Fraction", "TechRepMixture", "Mixture", "Channel", "BioReplicate", "Condition")
 missing <- setdiff(required, colnames(annotation))
 if (length(missing) > 0) {
@@ -48,12 +49,13 @@ normalize_run_id <- function(x, assay_suffix = "") {
   x <- gsub("\\.mzML$", "", x, ignore.case = TRUE)
   x <- gsub("\\.raw$", "", x, ignore.case = TRUE)
   if (nzchar(assay_suffix)) {
-    x <- gsub(assay_suffix, "", x, fixed = TRUE)
+    tagged <- !is.na(x) & endsWith(x, assay_suffix)
+    x[tagged] <- substr(x[tagged], 1, nchar(x[tagged]) - nchar(assay_suffix))
   }
   x
 }
 
-msstats_run_ids <- function(data) {
+msstats_run_ids <- function(data, assay_suffix) {
   if ("Spectrum.File" %in% names(data)) {
     ids <- data[["Spectrum.File"]]
   } else if ("Run" %in% names(data)) {
@@ -61,7 +63,12 @@ msstats_run_ids <- function(data) {
   } else {
     stop("msstats.csv missing Spectrum.File and Run columns; cannot match MSstatsTMT annotation")
   }
-  sort(unique(normalize_run_id(ids)))
+  files <- unique(ids)
+  runs <- normalize_run_id(files, assay_suffix)
+  if (anyNA(runs) || any(!nzchar(runs)) || anyDuplicated(runs)) {
+    stop("Missing or ambiguous MSstatsTMT run IDs in msstats.csv")
+  }
+  runs[match(ids, files)]
 }
 
 filter_annotation_to_msstats <- function(annotation_msstats, msstats_runs, assay_suffix = "") {
@@ -102,10 +109,7 @@ write_msstatstmt_notice <- function(intro_lines, sections, notice_path) {
 }
 
 write_dropped_runs_notice <- function(annotated, retained, dropped, extra_msstats, notice_path) {
-  intro <- c(
-    "MSstatsTMT annotation included runs that were absent from msstats.csv.",
-    "Those annotation rows were removed before PhilosophertoMSstatsTMTFormat."
-  )
+  intro <- "Only runs present in both the annotation and msstats.csv were retained."
   sections <- list(
     list(label = paste0("Annotation runs (n=", length(annotated), "):"), items = annotated),
     list(label = paste0("Retained for MSstatsTMT (n=", length(retained), "):"), items = retained)
@@ -136,7 +140,11 @@ collect_msstats_files <- function(path) {
 read_msstats_table <- function(files) {
   tables <- lapply(
     files,
-    function(f) read.csv(f, check.names = FALSE, stringsAsFactors = FALSE)
+    function(f) {
+      cols <- names(read.csv(f, nrows = 0, check.names = FALSE))
+      types <- ifelse(cols %in% c("Spectrum.File", "Run"), "character", NA)
+      read.csv(f, check.names = FALSE, stringsAsFactors = FALSE, colClasses = types)
+    }
   )
   if (length(tables) == 1) return(tables[[1]])
   do.call(rbind, tables)
@@ -166,8 +174,8 @@ if (!has_channel_cols || !has_is_unique) {
   quit(save = "no", status = 0)
 }
 
-msstats_runs <- msstats_run_ids(msstats_data)
-run_filter <- filter_annotation_to_msstats(annotation_msstats, msstats_runs, assay_suffix)
+msstats_runs <- msstats_run_ids(msstats_data, assay_suffix)
+run_filter <- filter_annotation_to_msstats(annotation_msstats, unique(msstats_runs), assay_suffix)
 annotation_msstats <- run_filter$annotation
 
 notice_suffix <- if (nzchar(assay_suffix)) assay_suffix else "_GLProteomics"
@@ -181,9 +189,7 @@ if (length(run_filter$dropped_runs) || length(run_filter$extra_msstats_runs)) {
     dropped_runs_path
   )
   message(
-    "MSstatsTMT: annotation/msstats run mismatch; removed ",
-    length(run_filter$dropped_runs),
-    " orphan run(s). See ",
+    "MSstatsTMT: annotation/msstats run mismatch. See ",
     dropped_runs_path
   )
 }
@@ -195,26 +201,29 @@ if (nrow(annotation_msstats) == 0) {
   )
 }
 
-ms_run_col <- if ("Spectrum.File" %in% names(msstats_data)) "Spectrum.File" else "Run"
-ms_run_raw <- unique(as.character(msstats_data[[ms_run_col]]))
-norm_to_raw <- stats::setNames(ms_run_raw, normalize_run_id(ms_run_raw))
-mapped_runs <- unname(norm_to_raw[normalize_run_id(annotation_msstats$Run, assay_suffix)])
-if (anyNA(mapped_runs)) {
-  stop(
-    "MSstatsTMT: annotation Run could not be mapped to ",
-    ms_run_col,
-    ". annot=",
-    paste(unique(annotation_msstats$Run[is.na(mapped_runs)]), collapse = ","),
-    " msstats=",
-    paste(ms_run_raw, collapse = ",")
-  )
+# MSstatsConvert reads the part of Spectrum.Name before the first dot as Run.
+runs <- run_filter$retained_runs
+keep <- msstats_runs %in% runs
+if (!all(keep)) msstats_data <- msstats_data[keep, , drop = FALSE]
+msstats_data$Spectrum.Name <- paste0("run", match(msstats_runs[keep], runs))
+annotation_msstats$Run <- paste0("run", match(normalize_run_id(annotation_msstats$Run, assay_suffix), runs))
+if (anyDuplicated(annotation_msstats[c("Run", "Channel")])) {
+  stop("Duplicate MSstatsTMT annotation for the same run and channel")
 }
-annotation_msstats$Run <- mapped_runs
 
 input_tmt <- PhilosophertoMSstatsTMTFormat(
   input = msstats_data,
   annotation = annotation_msstats
 )
+
+if (any(!is.na(input_tmt$Intensity) & (is.na(input_tmt$Mixture) | is.na(input_tmt$Condition)))) {
+  stop("MSstatsTMT could not match all measurements to the run and channel annotation")
+}
+
+missing_mixtures <- setdiff(annotation_msstats$Mixture, input_tmt$Mixture)
+if (length(missing_mixtures)) {
+  warning("No measurements retained for MSstatsTMT mixture(s): ", paste(missing_mixtures, collapse = ", "))
+}
 
 setwd(rootDir)
 
