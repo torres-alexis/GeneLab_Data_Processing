@@ -125,7 +125,8 @@
         "philosopher_decoy_prefix": {
           "type": "string",
           "default": "rev_",
-          "description": "Prefix for decoy sequences."
+          "pattern": "^[A-Za-z0-9_.:+][A-Za-z0-9_.:+-]*$",
+          "description": "Prefix for decoy sequences. Must match database.decoy-tag if set in a custom FragPipe workflow."
         },
         "philosopher_decoys": {
           "type": "boolean",

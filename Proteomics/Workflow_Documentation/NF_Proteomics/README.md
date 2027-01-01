@@ -315,7 +315,7 @@ nextflow run NF_PPP_1.0.0/main.nf \
 * `--philosopher_spike_in` - Path to spike-in FASTA file to add to database (e.g., iRT peptides) (type: string, default: null)
 * `--philosopher_contaminants` - Add cRAP protein sequences to database (type: boolean, default: true)
 * `--philosopher_contaminants_prefix` - Philosopher `--contamprefix` (`contam_`). Empty/null = untagged. (type: string, default: "contam_")
-* `--philosopher_decoy_prefix` - Prefix for decoy sequences (type: string, default: "rev_")
+* `--philosopher_decoy_prefix` - Prefix for decoy sequences. Must match `database.decoy-tag` if set in a custom FragPipe workflow. (type: string, default: "rev_")
 * `--philosopher_decoys` - Add decoy sequences to database (type: boolean, default: true)
 * `--fp_analyst_levels` - Comma-separated levels: protein, peptide, gene, site. Default: protein,peptide (LFQ) or protein,gene,peptide,site (TMT) when null (type: string, default: null)
 * `--fp_analyst_tmt_quant_type` - TMT only: abundance or ratio (type: string, default: "abundance")

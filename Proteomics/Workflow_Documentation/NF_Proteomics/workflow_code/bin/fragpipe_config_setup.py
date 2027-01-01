@@ -31,20 +31,28 @@ def normalize_tmt_extraction_tool(value):
     return expected_values[key]
 
 
-def set_or_update_key(lines, key, value):
+def set_or_update_key(lines, key, value, check_param=None):
     """Set key=value in workflow lines, replacing an existing entry or appending."""
-    prefix = f"{key}="
     line = f"{key}={value}\n"
+    found = False
     for i, existing in enumerate(lines):
-        if existing.strip().startswith(prefix):
+        name, sep, current = existing.partition("=")
+        if sep and name.strip() == key:
+            current = current.strip()
+            if check_param and current and current != value:
+                raise ValueError(f"{key}={current} conflicts with {check_param} {value}")
             lines[i] = line
-            return lines
-    lines.append(line)
+            found = True
+    if not found:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.append(line)
     return lines
 
 
 def setup_workflow_config(
-    input_file, proteome_path, assay_suffix, output_dir, tmt=False, tmt_extraction_tool="Philosopher"
+    input_file, proteome_path, assay_suffix, output_dir, tmt=False, tmt_extraction_tool="Philosopher",
+    decoy_prefix=None, custom_workflow=False
 ):
     """Read workflow config, add/update database.db-path, and save with assay suffix."""
     # Read the input workflow file
@@ -80,6 +88,12 @@ def setup_workflow_config(
                 insert_index = i
                 break
         lines.insert(insert_index, db_path_line)
+
+    if decoy_prefix:
+        lines = set_or_update_key(
+            lines, "database.decoy-tag", decoy_prefix,
+            check_param="--philosopher_decoy_prefix" if custom_workflow else None,
+        )
 
     if tmt:
         extraction_tool = normalize_tmt_extraction_tool(tmt_extraction_tool)
@@ -150,6 +164,15 @@ def main():
         help="Path to proteome FASTA file (basename will be used for database.db-path)"
     )
     parser.add_argument(
+        "--decoy_prefix",
+        help="Decoy prefix used in the proteome FASTA"
+    )
+    parser.add_argument(
+        "--custom_workflow",
+        action="store_true",
+        help="Check the decoy tag in a user-supplied workflow"
+    )
+    parser.add_argument(
         "--assay_suffix",
         default="",
         help="Suffix to append to output filename (e.g., _GLProteomics)"
@@ -180,6 +203,8 @@ def main():
             args.output,
             tmt=args.tmt,
             tmt_extraction_tool=args.tmt_extraction_tool,
+            decoy_prefix=args.decoy_prefix,
+            custom_workflow=args.custom_workflow,
         )
         
         # Convert to JSON
