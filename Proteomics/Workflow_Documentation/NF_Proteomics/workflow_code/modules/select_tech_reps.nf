@@ -14,7 +14,7 @@ process SELECT_TECH_REPS {
         """
         select_tech_reps_by_peptides.py \\
             --mode ${mode} \\
-            --input "${sheet}" \\
+            --input ${sheet} \\
             --psm-dir "${fragpipe_output}" \\
             --output tech_reps_selected.csv \\
             --log tech_reps_selected.tsv

@@ -63,7 +63,7 @@
           "type": "string",
           "default": "first",
           "enum": ["first", "all", "best"],
-          "description": "first keeps the first run in sheet order from each group marked Has Tech Reps=TRUE. all searches every run. best searches every run, keeps the run with the most distinct identified peptides in each marked group, and searches the selected runs again. best requires mzML input."
+          "description": "first keeps the first run in sheet order from each group marked Has Tech Reps=TRUE. all searches every run. best keeps the run with the most distinct identified peptides in each marked group. It requires mzML input and runs an initial search only when a group has multiple marked runs."
         },
         "require_bioreplicate": {
           "type": "boolean",

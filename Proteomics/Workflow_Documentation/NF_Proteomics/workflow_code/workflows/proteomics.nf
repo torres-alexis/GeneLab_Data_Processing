@@ -22,6 +22,7 @@ include { FRAGPIPEANALYSTR }  from '../modules/fragpipeanalystr.nf'
 include { SOFTWARE_VERSIONS } from '../modules/software_versions.nf'
 include { GENERATE_PROCESSED_PROTOCOL } from '../modules/generate_protocol.nf'
 include { FILTER_TECH_REPS } from '../modules/filter_tech_reps.nf'
+include { CHECK_TECH_REPS } from '../modules/check_tech_reps.nf'
 include { SELECT_TECH_REPS } from '../modules/select_tech_reps.nf'
 include { VV_STEP; VV_CONCAT_FILTER } from '../modules/vv_step.nf'
 
@@ -167,7 +168,7 @@ workflow PROTEOMICS {
         def keep_first_tr = tech_rep == 'first'
         def pick_best_tr = tech_rep == 'best'
         if (pick_best_tr && ep != 'mzml') {
-            error "--tech_rep best requires --entry_point mzml for the two FragPipe searches."
+            error "--tech_rep best requires --entry_point mzml."
         }
         if (ep == 'fragpipe_output') {
             if (!params.fragpipe_output) {
@@ -433,15 +434,21 @@ workflow PROTEOMICS {
                 : ch_mzml.map { item -> item[1] }.collect()
 
             if (pick_best_tr) {
+                CHECK_TECH_REPS(sheet_in)
+                CHECK_TECH_REPS.out.warnings.subscribe { warnings ->
+                    if (warnings.trim()) log.warn warnings.trim()
+                }
+                ch_candidates = CHECK_TECH_REPS.out.candidates
                 ch_initial_sheets = is_tmt
-                    ? sheet_in.combine(ch_tmt_sheet).map { s, ss -> [s, ss] }
-                    : sheet_in.map { s -> [s] }
+                    ? ch_candidates.combine(ch_tmt_sheet).map { s, ss -> [s, ss] }
+                    : ch_candidates.map { s -> [s] }
                 FRAGPIPE_INITIAL_METADATA(output_dir, ch_initial_sheets, ch_original_lfq_sheet)
                 FRAGPIPE_INITIAL(output_dir, FRAGPIPE_CONFIG_SETUP.out.fragpipe_config, ch_fragpipe_tools,
                     FRAGPIPE_INITIAL_METADATA.out.manifest, proteome, ch_fragpipe_mzml, FRAGPIPE_INITIAL_METADATA.out.experiment_annotation)
-                SELECT_TECH_REPS(sheet_in, FRAGPIPE_INITIAL.out.fragpipe_output_dir)
-                sheet_fp = SELECT_TECH_REPS.out.selected
-                ch_published = ch_published.mix(pub(SELECT_TECH_REPS.out.audit, ch_root, 'Metadata'))
+                SELECT_TECH_REPS(ch_candidates, FRAGPIPE_INITIAL.out.fragpipe_output_dir)
+                sheet_fp = CHECK_TECH_REPS.out.selected.mix(SELECT_TECH_REPS.out.selected)
+                ch_audit = CHECK_TECH_REPS.out.audit.mix(SELECT_TECH_REPS.out.audit)
+                ch_published = ch_published.mix(pub(ch_audit, ch_root, 'Metadata'))
             }
         }
 

@@ -67,7 +67,10 @@ def _unique_key_tmt(row):
 def _dedup_key_lfq(row, fieldnames):
     if not _row_collapse_tech_reps(row, fieldnames):
         return _unique_key_lfq(row)
+    return _lfq_group_key(row, fieldnames)
 
+
+def _lfq_group_key(row, fieldnames):
     source = (row.get("Source Name") or "").strip()
     if not source:
         sys.exit(
@@ -79,7 +82,10 @@ def _dedup_key_lfq(row, fieldnames):
 def _dedup_key_tmt(row, fieldnames):
     if not _row_collapse_tech_reps(row, fieldnames):
         return _unique_key_tmt(row)
+    return _tmt_group_key(row)
 
+
+def _tmt_group_key(row):
     plex = (row.get("plex") or "").strip()
     tr = str(row.get("TechRepMixture", "") or "").strip() or "1"
     return ("tmt_tech", plex, tr, _fraction_value(row))

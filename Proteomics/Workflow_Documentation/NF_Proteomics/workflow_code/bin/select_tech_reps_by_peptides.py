@@ -7,6 +7,7 @@ import argparse
 import csv
 import math
 import re
+import shutil
 import sys
 from collections import defaultdict
 from contextlib import contextmanager
@@ -14,10 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from filter_tech_reps import (  # noqa: E402
-    _dedup_key_lfq,
-    _dedup_key_tmt,
     _guard_lfq_tech_rep_needs_fraction,
+    _lfq_group_key,
     _row_collapse_tech_reps,
+    _tmt_group_key,
 )
 from tech_rep_utils import data_file_name, parse_has_tech_reps, staged_lfq_run_names  # noqa: E402
 from decoy_contam import row_is_junk  # noqa: E402
@@ -148,7 +149,7 @@ def _staged_run_names(rows, mode):
     return staged_lfq_run_names(rows)
 
 
-def select_rows(rows, cols, counts, mode, metric, *, psm=False):
+def select_rows(rows, cols, counts, mode, metric, *, psm=False, check=False):
     if mode not in ("lfq", "tmt"):
         raise ValueError(f"unsupported mode: {mode}")
     row_names = ([[name] if name else [] for name in _staged_run_names(rows, mode)]
@@ -162,17 +163,31 @@ def select_rows(rows, cols, counts, mode, metric, *, psm=False):
             aliases[alias].add(i)
     if mode == "lfq":
         _guard_lfq_tech_rep_needs_fraction(rows, cols)
-    key_fn = _dedup_key_tmt if mode == "tmt" else _dedup_key_lfq
     groups = defaultdict(list)
+    unflagged = defaultdict(list)
     for i, row in enumerate(rows):
-        if not _row_collapse_tech_reps(row, cols):
-            key = ("unflagged", i + 1)
-        else:
-            if mode == "tmt" and any(not (row.get(c) or "").strip()
-                                     for c in ("plex", "TechRepMixture", "fraction")):
+        marked = _row_collapse_tech_reps(row, cols)
+        if mode == "tmt":
+            if marked and any(not (row.get(c) or "").strip() for c in ("plex", "TechRepMixture", "fraction")):
                 raise ValueError(f"row {i + 1}: TMT technical runs require plex, TechRepMixture and fraction")
-            key = key_fn(row, cols)
+            key = _tmt_group_key(row)
+        elif marked or (row.get("Source Name") or "").strip():
+            key = _lfq_group_key(row, cols)
+        else:
+            key = None
+        if not marked:
+            if check and key is not None:
+                unflagged[key].append(i)
+            key = ("unflagged", i + 1)
         groups[key].append(i)
+
+    if check:
+        for key, indices in unflagged.items():
+            if key in groups:
+                row_numbers = ", ".join(str(i + 1) for i in sorted(groups[key] + indices))
+                print(f"Inconsistent Has Tech Reps flags in rows {row_numbers}. Only TRUE rows are ranked.")
+        if any(len(members) > 1 for members in groups.values()):
+            return None
 
     kept, audit = set(), {}
     for key, members in groups.items():
@@ -213,7 +228,7 @@ def select_rows(rows, cols, counts, mode, metric, *, psm=False):
 
 def _validate_output_paths(output_paths, inputs):
     paths = [path.resolve() for path in (*output_paths, *inputs)]
-    for i, output in enumerate(paths[:2]):
+    for i, output in enumerate(paths[:len(output_paths)]):
         if output.exists() and not output.is_file():
             raise ValueError(f"not a regular output file: {output}")
         for other in paths[i + 1:]:
@@ -226,6 +241,8 @@ def main():
     ap.add_argument("--mode", choices=("lfq", "tmt"), required=True)
     ap.add_argument("--input", required=True, help="Original CSV runsheet / data sheet (all technical runs)")
     source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--check", type=Path, metavar="DIR",
+                        help="Copy the input to DIR if ranking is needed, otherwise write the selected sheet and log")
     source.add_argument("--quant", help="combined_peptide.tsv with individually resolvable run columns")
     source.add_argument("--psm", nargs="+", help="Filtered FragPipe psm.tsv files from all candidate runs")
     source.add_argument("--psm-dir", type=Path, help="FragPipe output directory containing filtered psm.tsv files")
@@ -241,12 +258,17 @@ def main():
                 raise ValueError(f"no filtered psm.tsv files found in {args.psm_dir}")
         else:
             psm_paths = [Path(p) for p in args.psm or []]
-        inputs = [Path(args.input), *psm_paths] if psm_paths else [Path(args.input), Path(args.quant)]
+        inputs = [Path(args.input), *psm_paths]
+        if args.quant:
+            inputs.append(Path(args.quant))
         outputs = [Path(args.output), Path(args.log)]
-        _validate_output_paths(outputs, inputs)
-        if psm_paths and args.allow_intensity_fallback:
+        candidates = args.check / Path(args.input).name if args.check else None
+        _validate_output_paths(outputs + [candidates] if candidates else outputs, inputs)
+        if args.allow_intensity_fallback and not args.quant:
             raise ValueError("--allow-intensity-fallback applies only to --quant")
-        if psm_paths:
+        if args.check:
+            counts, metric = {}, "not_ranked"
+        elif psm_paths:
             counts = per_run_psm_counts(psm_paths)
             metric = IDENTIFIED_PEPTIDES
         else:
@@ -265,11 +287,17 @@ def main():
             raise ValueError("input sheet has no data rows")
         if any(None in row or any(value is None for value in row.values()) for row in rows):
             raise ValueError("input sheet has a malformed row (wrong number of CSV fields)")
-        out_rows, log_rows = select_rows(rows, cols, counts, args.mode, metric, psm=bool(psm_paths))
-        evidence_files = ";".join(str(p.resolve()) for p in inputs[1:])
-        for entry in log_rows:
-            entry["evidence_type"] = "filtered_psm" if psm_paths else "combined_peptide"
-            entry["evidence_files"] = evidence_files
+        selection = select_rows(rows, cols, counts, args.mode, metric, psm=bool(psm_paths), check=bool(args.check))
+        if selection is None:
+            candidates.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(args.input, candidates)
+            return
+        out_rows, log_rows = selection
+        if not args.check:
+            evidence_files = ";".join(str(p.resolve()) for p in inputs[1:])
+            for entry in log_rows:
+                entry["evidence_type"] = "filtered_psm" if psm_paths else "combined_peptide"
+                entry["evidence_files"] = evidence_files
         for path in outputs:
             path.parent.mkdir(parents=True, exist_ok=True)
         with open(args.output, "w", newline="", encoding="utf-8") as handle:
