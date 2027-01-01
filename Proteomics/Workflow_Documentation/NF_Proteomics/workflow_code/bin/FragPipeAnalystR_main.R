@@ -316,7 +316,9 @@ if (norm_method != "none") {
 # --- Imputation (FragPipeAnalystR: impute with fun=man for Perseus-type, else MSnbase) ---
 # Perseus-type -> manual_impute(se, shift, scale); others -> impute(se, fun=...)
 imputed_se <- normalized_se
-if (imp_type != "none") {
+if (imp_type == "Perseus-type" && !anyNA(assay(normalized_se))) {
+  cat("Skipping imputation: no missing values.\n")
+} else if (imp_type != "none") {
   imp_fun <- if (imp_type == "Perseus-type") "man" else imp_type
   if (imp_fun == "man") {
     imputed_se <- manual_impute(normalized_se, shift = imp_shift, scale = imp_scale, seed = 40)
