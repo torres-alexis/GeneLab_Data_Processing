@@ -385,6 +385,18 @@
           "hidden": true,
           "description": "Print the parameter help and exit."
         },
+        "helpFull": {
+          "type": "boolean",
+          "default": false,
+          "hidden": true,
+          "description": "Print detailed parameter help and exit."
+        },
+        "showHidden": {
+          "type": "boolean",
+          "default": false,
+          "hidden": true,
+          "description": "Include hidden parameters in the help output."
+        },
         "trace_timestamp": {
           "type": "string",
           "hidden": true,

@@ -294,7 +294,7 @@ nextflow run NF_PPP_1.0.0/main.nf \
 
 **Additional [Optional] Parameters For All Approaches**
 
-> Note: See `nextflow run NF_PPP_1.0.0/main.nf --help` and [Nextflow's CLI run command documentation](https://nextflow.io/docs/latest/cli.html#run) for more options and details on how to run Nextflow.
+> Note: Run `nextflow run NF_PPP_1.0.0/main.nf --help` to list workflow parameters. Use `--helpFull` for detailed help or `--help --showHidden` to include hidden parameters. See [Nextflow's CLI run command documentation](https://nextflow.io/docs/latest/cli.html#run) for additional options.
 
 * `--entry_point` - `mzml` (default) or `fragpipe_output` (type: string, default: "mzml")
 * `--fragpipe_output` - Unzipped `fragpipe{assay_suffix}.zip` (default `fragpipe_GLProteomics.zip`) or the `FRAGPIPE` module `output/` folder. Required when `--entry_point fragpipe_output` (type: string, default: null)

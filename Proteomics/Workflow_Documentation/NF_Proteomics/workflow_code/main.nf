@@ -15,6 +15,8 @@ params {
     post_processing: Boolean
     version: Boolean
     help: Boolean
+    helpFull: Boolean
+    showHidden: Boolean
 }
 
 // main.nf
@@ -25,8 +27,8 @@ include { validateParameters; paramsHelp } from 'plugin/nf-schema'
 
 workflow {
     main:
-        if (params.help) {
-            println paramsHelp()
+        if (params.help || params.helpFull) {
+            println paramsHelp(fullHelp: params.helpFull, showHidden: params.showHidden)
             exit 0
         }
         if (params.version) {
