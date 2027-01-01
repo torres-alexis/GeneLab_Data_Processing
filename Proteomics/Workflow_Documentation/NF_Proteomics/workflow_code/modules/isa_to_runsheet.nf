@@ -15,7 +15,7 @@ process ISA_TO_RUNSHEET {
 
     script:
     """
-    dpt-isa-to-runsheet --accession ${glds_accession} --isa-archive ${isa_archive} --plugin-dir ${dp_tools_plugin}
+    PYTHONDONTWRITEBYTECODE=1 dpt-isa-to-runsheet --accession ${glds_accession} --isa-archive ${isa_archive} --plugin-dir ${dp_tools_plugin}
 
     # Copy the ISA archive to the output directory
     mkdir -p isa_archive
