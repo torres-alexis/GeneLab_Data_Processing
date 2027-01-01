@@ -7,21 +7,22 @@ process FILTER_TECH_REPS {
 
     output:
         path("original/*"), emit: original
-        path('filtered_sheet.csv'), emit: filtered
-        path('publish/filtered_sheet.csv'), emit: filtered_publish, optional: true
+        path('filtered_*'), emit: filtered
+        path('publish/filtered_*'), emit: filtered_publish, optional: true
         path('tech_reps_dropped.tsv'), emit: drop_log, optional: true
 
     script:
     def mode = params.fragpipe_workflow?.startsWith('TMT') ? 'tmt' : 'lfq'
     """
     mkdir -p original
-    cp "${sheet_file}" original/
+    cp ${sheet_file} original/
 
+    filtered="filtered_\$(basename ${sheet_file})"
     filter_tech_reps.py \\
         --mode ${mode} \\
         --input ${sheet_file} \\
-        --output filtered_sheet.csv \\
+        --output "\$filtered" \\
         --drop-log tech_reps_dropped.tsv \\
-        --publish-if-changed publish/filtered_sheet.csv
+        --publish-if-changed "publish/\$filtered"
     """
 }
