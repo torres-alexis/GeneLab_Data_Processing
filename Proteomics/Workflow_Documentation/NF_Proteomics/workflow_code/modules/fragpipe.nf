@@ -47,7 +47,7 @@ process FRAGPIPE {
 
     # TMT: plex folders + annotation.txt (GeneLab annot staged as experiment_annot.tsv)
     if [[ "${params.fragpipe_workflow}" == TMT* ]] && [[ -s experiment_annot.tsv ]]; then
-        bash ${projectDir}/bin/tmt_stage_by_plex.sh ${manifest} experiment_annot.tsv ${tmt_label}
+        tmt_stage_by_plex.sh ${manifest} experiment_annot.tsv ${tmt_label}
     fi
     
     FP_BASE=\$(ls -d /fragpipe_bin/fragpipe-*/fragpipe-*/ 2>/dev/null | head -1)

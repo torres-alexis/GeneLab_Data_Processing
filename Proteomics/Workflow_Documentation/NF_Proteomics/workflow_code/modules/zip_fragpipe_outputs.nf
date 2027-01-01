@@ -12,7 +12,7 @@ process ZIP_FRAGPIPE_OUTPUTS {
     def workflow_type = params.fragpipe_workflow?.startsWith('TMT') ? 'TMT' : 'LFQ'
     def zip_name = "fragpipe${params.assay_suffix ?: ''}.zip"
     """
-    python ${projectDir}/bin/zip_fragpipe_outputs.py \\
+    zip_fragpipe_outputs.py \\
         --input ${fragpipe_output_dir} \\
         --output ${zip_name} \\
         --workflow-type ${workflow_type}

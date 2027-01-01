@@ -16,7 +16,7 @@ process ADD_DECOYS_CONTAMS {
     set -euo pipefail
     input_fasta=${proteome_fasta}
 
-    python3 \$(command -v add_decoys_contams.py) inspect "\$input_fasta" \\
+    add_decoys_contams.py inspect "\$input_fasta" \\
         --decoy-prefix ${decoy_tag} \\
         --contam-prefix '${contam_prefix}' \\
         ${want_decoys} \\
@@ -32,7 +32,7 @@ process ADD_DECOYS_CONTAMS {
         exit 0
     fi
 
-    python3 \$(command -v add_decoys_contams.py) write-targets "\$input_fasta" \\
+    add_decoys_contams.py write-targets "\$input_fasta" \\
         --decoy-prefix ${decoy_tag} \\
         --output targets_only.fas
 
@@ -47,7 +47,7 @@ process ADD_DECOYS_CONTAMS {
     [ -z "\$processed" ] && { echo "ERROR: Philosopher did not produce a FASTA output (*.fa*)" >&2; exit 1; }
 
     if [ -n "${contam_flag}" ] && [ -n "${contam_prefix}" ]; then
-        python3 \$(command -v add_decoys_contams.py) restore-study "\$processed" \\
+        add_decoys_contams.py restore-study "\$processed" \\
             --decoy-prefix ${decoy_tag} \\
             --contam-prefix '${contam_prefix}' \\
             --study-accs study_accs.txt \\

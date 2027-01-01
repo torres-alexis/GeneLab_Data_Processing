@@ -13,7 +13,7 @@ process CLEAN_FRAGPIPE_TABLES {
     def fragpipe_table_args = fragpipe_tables instanceof List ? fragpipe_tables.join(' ') : fragpipe_tables
     def analysis_type = params.fragpipe_workflow?.startsWith('TMT') ? 'TMT' : 'LFQ'
     """
-    python ${projectDir}/bin/clean_fragpipe_tables.py \\
+    clean_fragpipe_tables.py \\
         --experiment_annotation ${experiment_annotation} \\
         --output_dir output \\
         --type ${analysis_type} \\

@@ -8,7 +8,7 @@ process CLEAN_PATHS {
     script:
     def processed_dir_arg = "'" + processed_dir.toString().replace("'", "'\\''") + "'"
     """
-    python ${projectDir}/bin/clean_paths.py \\
+    clean_paths.py \\
         --processed-dir ${processed_dir_arg} \\
         --assay-suffix "${params.assay_suffix}"
     """
