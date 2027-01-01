@@ -62,7 +62,7 @@ Alexis Torres, [STUB] (GeneLab Data Processing Team)
 |pmultiqc|0.0.49|[https://github.com/bigbio/pmultiqc](https://github.com/bigbio/pmultiqc)|
 |R|4.5.2|[https://www.r-project.org/](https://www.r-project.org/)|
 |MSstatsTMT|2.18.0|[https://msstats.org/](https://msstats.org/)|
-|FragPipeAnalystR|1.1.1|[https://github.com/Nesvilab/FragPipeAnalystR](https://github.com/Nesvilab/FragPipeAnalystR)|
+|FragPipeAnalystR|1.2.1|[https://github.com/Nesvilab/FragPipeAnalystR](https://github.com/Nesvilab/FragPipeAnalystR)|
 
 
 ---
