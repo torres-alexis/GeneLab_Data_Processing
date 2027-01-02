@@ -236,7 +236,7 @@ def generate_protocol_content(args, software_versions):
         f"Before Perseus-type imputation, FragPipeAnalystR retained features observed in at least {min_cond}% of samples "
         f"in one condition"
         + (f" and at least {min_global}% of samples globally" if min_global not in {"", "0"} else "")
-        + ". Imputation used random seed 40."
+        + "."
     )
     extra.append(
         "MSstats (peptide-level linear models, no Perseus imputation) and FragPipeAnalystR (limma on imputed "
