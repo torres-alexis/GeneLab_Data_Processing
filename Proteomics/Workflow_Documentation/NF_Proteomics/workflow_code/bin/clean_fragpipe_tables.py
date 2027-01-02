@@ -7,6 +7,40 @@ import sys
 from pathlib import Path
 
 
+LFQ_MEASUREMENTS = (
+    "MaxLFQ Intensity",
+    "iBAQ Intensity",
+    "Intensity",
+    "Unique Spectral Count",
+    "Total Spectral Count",
+    "Spectral Count",
+    "Match Type",
+    "Localization",
+    "Localization Probability",
+    "Apex Retention Time",
+    "Apex Scan Number",
+    "Retention Time Start",
+    "Retention Time End",
+    "Retention Time FWHM",
+    "Traced Scans",
+    "Apex Ion Mobility",
+    "Ion Mobility Start",
+    "Ion Mobility End",
+    "Ion Mobility FWHM",
+)
+LFQ_SUFFIXES = tuple(
+    suffix
+    for field in LFQ_MEASUREMENTS
+    for suffix in (" " + field, "." + field.replace(" ", "."))
+)
+LFQ_SUMMARY_COLUMNS = {
+    "Combined Spectral Count",
+    "Combined Unique Spectral Count",
+    "Combined Total Spectral Count",
+    "Best Localization Probability",
+}
+
+
 def read_sample_display_map(experiment_annotation: Path) -> dict[str, str]:
     with experiment_annotation.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
@@ -22,16 +56,20 @@ def read_sample_display_map(experiment_annotation: Path) -> dict[str, str]:
         return sample_display_map
 
 
-def rename_column(column: str, sample_display_map: dict[str, str]) -> str:
-    for sample, display in sample_display_map.items():
-        if column == sample:
-            return display
-        if column.startswith(f"{sample} ") or column.startswith(f"{sample}."):
-            return display + column[len(sample) :]
-    return column
+def build_column_map(sample_display_map: dict[str, str], table_type: str) -> dict[str, str]:
+    column_map = sample_display_map.copy()
+    if table_type == "LFQ":
+        for sample, display in sample_display_map.items():
+            for suffix in LFQ_SUFFIXES:
+                column = sample + suffix
+                column_map[column] = column if column in column_map else display + suffix
+        for column in LFQ_SUMMARY_COLUMNS:
+            column_map.pop(column, None)
+            column_map.pop(column.replace(" ", "."), None)
+    return column_map
 
 
-def clean_table(input_table: Path, output_dir: Path, sample_display_map: dict[str, str]) -> Path:
+def clean_table(input_table: Path, output_dir: Path, column_map: dict[str, str]) -> Path:
     with input_table.open(newline="", encoding="utf-8") as in_handle:
         reader = csv.reader(in_handle, delimiter="\t")
         try:
@@ -44,7 +82,7 @@ def clean_table(input_table: Path, output_dir: Path, sample_display_map: dict[st
         output_table = output_dir / input_table.name
         with output_table.open("w", newline="", encoding="utf-8") as out_handle:
             writer = csv.writer(out_handle, delimiter="\t", lineterminator="\n")
-            writer.writerow([rename_column(column, sample_display_map) for column in header])
+            writer.writerow([column_map.get(column, column) for column in header])
             writer.writerows(reader)
 
     return output_table
@@ -59,8 +97,9 @@ def main() -> None:
     args = parser.parse_args()
 
     sample_display_map = read_sample_display_map(args.experiment_annotation)
+    column_map = build_column_map(sample_display_map, args.type)
     for table in args.tables:
-        clean_table(table, args.output_dir, sample_display_map)
+        clean_table(table, args.output_dir, column_map)
 
 
 if __name__ == "__main__":
