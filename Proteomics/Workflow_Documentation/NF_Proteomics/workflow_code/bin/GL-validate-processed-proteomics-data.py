@@ -179,7 +179,6 @@ def main():
                 check_dir(os.path.join(outdir, dirname), log, required=True)
 
             processing_info_dir = os.path.join(outdir, "processing_info")
-            check_nonempty_file(os.path.join(processing_info_dir, "samples.txt"), log)
             check_nonempty_glob(
                 processing_info_dir,
                 f"nextflow_processing_info*{suffix}.txt",

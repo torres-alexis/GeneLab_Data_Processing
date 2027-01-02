@@ -435,7 +435,6 @@ The outputs of the post-processing workflow are described below:
  **Processing Information Archive**
 
    - GeneLab/processing_info_GLProteomics.zip (Archive containing workflow execution metadata and FragPipeAnalystR R data objects)
-     - processing_info/samples.txt (single column list of all sample or run names in the dataset)
      - processing_info/nextflow_processing_info_GLProteomics.txt (Task names and scripts from the main workflow in `nextflow log -f name,script` format)
      - processing_info/nextflow_run_command_GLProteomics.txt (Main workflow launch command recorded by Nextflow)
      - processing_info/FragPipeAnalystR_*_GLProteomics.RData (SummarizedExperiment object `de_se` per FragPipeAnalystR level run: protein, gene, peptide, and site when applicable)

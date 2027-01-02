@@ -23,7 +23,6 @@ def pub(ch, root, dir) {
 }
 
 // nextflow run main.nf --post_processing true ...
-// Needs processing_info/{nextflow_processing_info,nextflow_run_command,samples}* after the main run.
 workflow POST_PROCESSING {
     main:
         results_dir = (params.results_dir ?: params.accession ?: 'results').toString()
