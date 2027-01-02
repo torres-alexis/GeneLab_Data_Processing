@@ -92,7 +92,7 @@ process FRAGPIPEANALYSTR {
     versions <- c();
     versions['R'] <- gsub(' .*', '', gsub('R version ', '', R.version\\\$version.string));
     tryCatch({ versions['FragPipeAnalystR'] <- as.character(packageVersion('FragPipeAnalystR')) }, error = function(e) { versions['FragPipeAnalystR'] <<- 'not installed' });
-    cat('"FRAGPIPEANALYSTR":\\n', paste0('    ', names(versions), ': ', versions, collapse='\\n'), '\\n', sep='', file='versions.yml')
+    cat('${task.process} (${data_type}):\\n', paste0('    ', names(versions), ': ', versions, collapse='\\n'), '\\n', sep='', file='versions.yml')
     "
     """
 }
