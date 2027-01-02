@@ -39,10 +39,7 @@ workflow POST_PROCESSING {
 
         ch_processing_info = ch_processing_info
             .combine( ch_processed_dir )
-            .map { info, _dir ->
-                def records = files(info.resolve('**'), type: 'any', hidden: true)
-                tuple(info, records.sort())
-            }
+            .map { info, _dir -> info }
         ch_processed_directory = ch_processed_directory
             .combine( ch_processed_dir )
             .map { outdir, _dir -> outdir }

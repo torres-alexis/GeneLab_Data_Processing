@@ -1,8 +1,8 @@
 process PACKAGE_PROCESSING_INFO {
-    cache 'deep'
+    cache false
 
     input:
-        tuple path(processing_info), val(_records)
+        path(processing_info)
 
     output:
         path('processing_info.zip'), emit: zip
