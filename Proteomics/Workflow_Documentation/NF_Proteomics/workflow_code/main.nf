@@ -27,7 +27,7 @@ include { validateParameters; paramsHelp } from 'plugin/nf-schema'
 
 workflow {
     main:
-        def processing_trace = null
+        def processing_root = null
         if (params.help || params.helpFull) {
             println paramsHelp(fullHelp: params.helpFull, showHidden: params.showHidden)
             exit 0
@@ -42,12 +42,8 @@ Workflow Version: ${workflow.manifest.version}"""
                 POST_PROCESSING_WORKFLOW()
                 ch_pub = POST_PROCESSING_WORKFLOW.out.published
             } else {
-                if (!workflow.preview && !workflow.stubRun) {
-                    processing_trace = ProcessingInfo.traceConfig()
-                    if (!processing_trace)
-                        log.warn "Execution trace disabled. Skipping Nextflow processing records."
-                }
                 PROTEOMICS()
+                processing_root = PROTEOMICS.out.results_dir
                 ch_pub = PROTEOMICS.out.published
             }
         }
@@ -55,13 +51,16 @@ Workflow Version: ${workflow.manifest.version}"""
         published = ch_pub
 
     onComplete:
-        if (processing_trace && workflow.success && !workflow.stats.ignoredCount) {
-            try {
-                def results = workflow.outputDir.resolve(PROTEOMICS.out.results_dir.getVal())
-                ProcessingInfo.save(results, params.assay_suffix, workflow, processing_trace)
-            } catch (Exception e) {
-                log.error "Could not save processing records: ${e.message}"
-                nextflow.Global.session.abort(e)
+        if (processing_root != null && workflow.success && !workflow.stats.ignoredCount && !workflow.preview && !workflow.stubRun) {
+            // Nextflow closes the run cache after onComplete.
+            nextflow.Global.onCleanup { session ->
+                try {
+                    def results = workflow.outputDir.resolve(processing_root.getVal())
+                    ProcessingInfo.save(results, params.assay_suffix, workflow)
+                } catch (Exception e) {
+                    log.error "Could not save processing records: ${e.message}"
+                    session.abort(e)
+                }
             }
         }
 }
