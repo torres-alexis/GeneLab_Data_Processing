@@ -167,13 +167,17 @@
         },
         "fp_analyst_min_global_appearance": {
           "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
           "default": 0,
-          "description": "Minimum percent present across all samples. 0 disables the filter."
+          "description": "Keep features observed in at least this percentage of all samples before imputation (0-100, 0 = off)"
         },
         "fp_analyst_min_appearance_one_cond": {
           "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
           "default": 50,
-          "description": "Minimum percent present in at least one condition."
+          "description": "Keep features observed in at least this percentage of samples in any one condition before imputation (0-100, 0 = off)"
         },
         "fp_analyst_normalization_method": {
           "type": "string",

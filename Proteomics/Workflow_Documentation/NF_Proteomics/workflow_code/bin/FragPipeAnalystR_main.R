@@ -18,9 +18,9 @@ option_list <- list(
   make_option(c("--lfq_type"), type = "character", default = "Intensity",
     help = "LFQ column type: Intensity, MaxLFQ, or Spectral Count (LFQ mode only)", metavar = "STRING"),
   make_option(c("--min_global_appearance"), type = "numeric", default = 0,
-    help = "Min %% present across all samples (0-100). 0 = unfiltered", metavar = "NUMERIC"),
+    help = "Keep features observed in at least this percentage of all samples before imputation (0-100, 0 = off)", metavar = "NUMERIC"),
   make_option(c("--min_appearance_one_condition"), type = "numeric", default = 50,
-    help = "Min %% present in at least one condition (0-100). 0 = unfiltered. Field default 50.", metavar = "NUMERIC"),
+    help = "Keep features observed in at least this percentage of samples in any one condition before imputation (0-100, 0 = off)", metavar = "NUMERIC"),
   # --- norm ---
   make_option(c("--normalization_method"), type = "character", default = "none",
     help = "Normalization: none, vsn, MD, or GN (FragPipeAnalystR)", metavar = "STRING"),
