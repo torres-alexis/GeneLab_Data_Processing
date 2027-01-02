@@ -164,6 +164,21 @@ def resolve_fp_levels(levels, is_tmt) {
     return selected
 }
 
+def resolve_msstats_protein_inputs(csv, annotation) {
+    if (!csv && !annotation) return [csv: [], annotation: []]
+    if (!csv?.trim() || !annotation?.trim()) {
+        error "For TMT16-phospho, provide both --msstats_protein_csv and --msstats_protein_annotation for protein adjustment or omit both for PTM-only analysis."
+    }
+
+    def inputs = [csv: files(csv), annotation: files(annotation)]
+    inputs.each { name, paths ->
+        if (paths.size() != 1 || !paths[0].isFile() || paths[0].size() == 0) {
+            error "--msstats_protein_${name} must match exactly one non-empty file."
+        }
+    }
+    return inputs
+}
+
 workflow PROTEOMICS {
     main:
         def ep = (params.entry_point ?: 'mzml').toString().trim().toLowerCase()
@@ -179,7 +194,11 @@ workflow PROTEOMICS {
         }
 
         def is_tmt = params.fragpipe_workflow?.startsWith('TMT')
+        def is_phospho = params.fragpipe_workflow == 'TMT16-phospho'
         def fp_levels = resolve_fp_levels(params.fp_analyst_levels, is_tmt)
+        def protein_inputs = is_phospho
+            ? resolve_msstats_protein_inputs(params.msstats_protein_csv, params.msstats_protein_annotation)
+            : null
 
         println "Entry point: '${ep}'"
 
@@ -633,7 +652,7 @@ workflow PROTEOMICS {
                 .mix(pub(MSSTATSTMT.out.runs_notice, ch_root, 'MSstatsTMT'))
             ch_vv = ch_vv.mix(MSSTATSTMT.out.comparison.map { f -> tuple('msstatstmt', f) })
         }
-        if (params.fragpipe_workflow == 'TMT16-phospho') {
+        if (is_phospho) {
             def ch_ptm_workflow
             if (ep == 'mzml') {
                 ch_ptm_workflow = FRAGPIPE_CONFIG_SETUP.out.fragpipe_config
@@ -643,19 +662,13 @@ workflow PROTEOMICS {
                     : "${projectDir}/conf/workflows/${params.fragpipe_workflow}.workflow"
                 ch_ptm_workflow = Channel.fromPath(wf, checkIfExists: true)
             }
-            ch_msstats_protein = params.msstats_protein_csv
-                ? Channel.fromPath(params.msstats_protein_csv, checkIfExists: true)
-                : Channel.fromPath("NO_FILE")
-            ch_msstats_protein_annot = params.msstats_protein_annotation
-                ? Channel.fromPath(params.msstats_protein_annotation, checkIfExists: true)
-                : Channel.fromPath("NO_FILE")
             MSSTATSTMTPTM(
                 output_dir,
                 FRAGPIPE_METADATA_SETUP.out.msstats_tmt_annotation,
                 ch_msstats_in,
                 ch_ptm_workflow,
-                ch_msstats_protein,
-                ch_msstats_protein_annot
+                protein_inputs.csv,
+                protein_inputs.annotation
             )
             ch_tmt_versions = ch_tmt_versions.mix(MSSTATSTMTPTM.out.versions)
             ch_published = ch_published

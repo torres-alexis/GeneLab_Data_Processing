@@ -321,11 +321,11 @@
         },
         "msstats_protein_csv": {
           "type": "string",
-          "description": "Optional paired global-proteome Philosopher msstats.csv for MSstatsPTM adjustment on TMT16-phospho."
+          "description": "Provide the matched global-proteome Philosopher msstats.csv with --msstats_protein_annotation for MSstatsPTM adjustment in TMT16-phospho. Omit both for PTM-only analysis."
         },
         "msstats_protein_annotation": {
           "type": "string",
-          "description": "MSstatsTMT annotation for that global-proteome assay. Required if msstats_protein_csv is set."
+          "description": "Provide the MSstatsTMT annotation from the same global-proteome run as --msstats_protein_csv. Omit both for PTM-only analysis."
         },
         "post_processing": {
           "type": "boolean",
