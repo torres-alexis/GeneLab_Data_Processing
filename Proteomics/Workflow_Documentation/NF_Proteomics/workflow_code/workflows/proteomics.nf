@@ -4,6 +4,7 @@ include { FETCH_REFERENCE_PROTEOME } from '../modules/fetch_reference_proteome.n
 include { ADD_DECOYS_CONTAMS } from '../modules/add_decoys_contams.nf'
 include { FETCH_ISA } from '../modules/fetch_isa.nf'
 include { ISA_TO_RUNSHEET } from '../modules/isa_to_runsheet.nf'
+include { FETCH_ANNOTATIONS_TABLE } from '../modules/fetch_annotations_table.nf'
 include { PARSE_ANNOTATIONS_TABLE } from '../modules/parse_annotations_table.nf'
 include { COPY_INPUT } from '../modules/copy_input.nf'
 include { FETCH_INPUT } from '../modules/fetch_input.nf'
@@ -340,11 +341,15 @@ workflow PROTEOMICS {
 
         if (params.reference_table) {
             def require_organism_row = !params.uniprot_id && !params.reference_proteome
-            PARSE_ANNOTATIONS_TABLE(
-                Channel.value(params.reference_table),
-                ch_organism_sci,
-                Channel.value(require_organism_row)
-            )
+            def table = params.reference_table.toString()
+            def annotations_csv
+            if (table.startsWith('http://') || table.startsWith('https://')) {
+                FETCH_ANNOTATIONS_TABLE(table)
+                annotations_csv = FETCH_ANNOTATIONS_TABLE.out.table
+            } else {
+                annotations_csv = file(table, checkIfExists: true, glob: false)
+            }
+            PARSE_ANNOTATIONS_TABLE(annotations_csv, ch_organism_sci, require_organism_row)
         }
 
         if (params.uniprot_id && params.reference_proteome) {
