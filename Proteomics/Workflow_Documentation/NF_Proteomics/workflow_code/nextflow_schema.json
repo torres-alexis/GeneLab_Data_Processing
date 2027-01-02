@@ -151,7 +151,7 @@
       "properties": {
         "fp_analyst_levels": {
           "type": "string",
-          "description": "Comma-separated levels: protein, peptide, gene, site. Unset uses protein,peptide for LFQ and protein,gene,peptide,site for TMT."
+          "description": "Comma-separated FragPipeAnalystR levels. LFQ supports protein and peptide. TMT also supports gene and site. By default, all supported levels are selected."
         },
         "fp_analyst_tmt_quant_type": {
           "type": "string",

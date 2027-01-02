@@ -317,7 +317,7 @@ nextflow run NF_PPP_1.0.0/main.nf \
 * `--philosopher_contaminants_prefix` - Philosopher `--contamprefix` (`contam_`). Empty/null = untagged. (type: string, default: "contam_")
 * `--philosopher_decoy_prefix` - Prefix for decoy sequences. Must match `database.decoy-tag` if set in a custom FragPipe workflow. (type: string, default: "rev_")
 * `--philosopher_decoys` - Add decoy sequences to database (type: boolean, default: true)
-* `--fp_analyst_levels` - Comma-separated levels: protein, peptide, gene, site. Default: protein,peptide (LFQ) or protein,gene,peptide,site (TMT) when null (type: string, default: null)
+* `--fp_analyst_levels` - Comma-separated FragPipeAnalystR levels. LFQ supports `protein` and `peptide`. TMT also supports `gene` and `site`. By default, all supported levels are selected. (type: string, default: null)
 * `--fp_analyst_tmt_quant_type` - TMT only: abundance or ratio (type: string, default: "abundance")
 * `--fp_analyst_lfq_type` - LFQ column type: Intensity, MaxLFQ, or Spectral Count. nonimputed_matrix/imputed_matrix assay: log2 for Intensity/MaxLFQ; raw for Spectral Count (type: string, default: "Intensity")
 * `--fp_analyst_min_global_appearance` - Min % of samples in which a feature must be observed (0 = off) (type: integer, default: 0)

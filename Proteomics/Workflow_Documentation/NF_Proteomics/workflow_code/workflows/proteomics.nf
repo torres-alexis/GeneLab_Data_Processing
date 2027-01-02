@@ -153,6 +153,17 @@ def tmt_table_pats(kind, quant) {
     return ["tmt-report/${prefix}_${kind}_*.tsv", "${prefix}_${kind}_*.tsv"]
 }
 
+def resolve_fp_levels(levels, is_tmt) {
+    def allowed = is_tmt ? ['protein', 'gene', 'peptide', 'site'] : ['protein', 'peptide']
+    if (levels == null) return allowed
+
+    def selected = levels.toString().split(',', -1)*.trim()
+    if (!allowed.containsAll(selected)) {
+        error "Invalid --fp_analyst_levels '${levels}' for ${is_tmt ? 'TMT' : 'LFQ'}. Choose from ${allowed.join(', ')}."
+    }
+    return selected
+}
+
 workflow PROTEOMICS {
     main:
         def ep = (params.entry_point ?: 'mzml').toString().trim().toLowerCase()
@@ -166,6 +177,10 @@ workflow PROTEOMICS {
         } else if (params.fragpipe_output) {
             error "--fragpipe_output is only used with --entry_point fragpipe_output."
         }
+
+        def is_tmt = params.fragpipe_workflow?.startsWith('TMT')
+        def fp_levels = resolve_fp_levels(params.fp_analyst_levels, is_tmt)
+
         println "Entry point: '${ep}'"
 
         ch_dp_tools_plugin = params.dp_tools_plugin ?
@@ -210,7 +225,6 @@ workflow PROTEOMICS {
         ch_published = Channel.empty()
 
         // TMT: data_sheet + sample_sheet (runsheet not used). LFQ: runsheet (or generate from ISA).
-        def is_tmt = params.fragpipe_workflow?.startsWith('TMT')
         def sheet
 
         if ( is_tmt ) {
@@ -352,9 +366,6 @@ workflow PROTEOMICS {
             .mix(pub(FRAGPIPE_METADATA_SETUP.out.msstats_tmt_annotation, ch_root, 'Metadata'))
             .mix(pub(FRAGPIPE_METADATA_SETUP.out.sheets, ch_root, 'Metadata'))
 
-        def fp_levels = params.fp_analyst_levels ?
-            params.fp_analyst_levels.toString().split(',')*.trim().findAll { item -> item } :
-            (params.fragpipe_workflow?.startsWith('TMT') ? ['protein','gene','peptide','site'] : ['protein','peptide'])
         def tmt_quant = (params.fp_analyst_tmt_quant_type ?: 'abundance').toLowerCase().startsWith('ratio') ? 'ratio' : 'abundance'
 
         ch_msstats_csv = Channel.empty()
@@ -564,25 +575,25 @@ workflow PROTEOMICS {
         // FRAGPIPEANALYSTR (FragPipeAnalystR): levels from params or workflow default. TMT uses tmt-report abundance/ratio; LFQ uses combined_*.
         ch_fp_analyst_inputs = Channel.empty()
         if (fp_levels.contains('protein')) {
-            def ch_protein = params.fragpipe_workflow?.startsWith('TMT') ?
+            def ch_protein = is_tmt ?
                 (tmt_quant == 'ratio' ? ch_ratio_protein : ch_abundance_protein).map { item -> takeFirst(item) } :
                 ch_combined_protein
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_protein.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("protein", q, e) })
         }
         if (fp_levels.contains('peptide')) {
-            def ch_peptide = params.fragpipe_workflow?.startsWith('TMT') ?
+            def ch_peptide = is_tmt ?
                 (tmt_quant == 'ratio' ? ch_ratio_peptide : ch_abundance_peptide).map { item -> takeFirst(item) } :
                 ch_combined_peptide
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_peptide.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("peptide", q, e) })
         }
-        if (params.fragpipe_workflow?.startsWith('TMT') && fp_levels.contains('gene')) {
+        if (is_tmt && fp_levels.contains('gene')) {
             def ch_gene = (tmt_quant == 'ratio' ? ch_ratio_gene : ch_abundance_gene).map { item -> takeFirst(item) }
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_gene.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("gene", q, e) })
         }
-        if (params.fragpipe_workflow?.startsWith('TMT') && fp_levels.contains('site')) {
+        if (is_tmt && fp_levels.contains('site')) {
             def ch_site = (tmt_quant == 'ratio' ? ch_ratio_single_site : ch_abundance_single_site).map { item -> takeFirst(item) }
             ch_fp_analyst_inputs = ch_fp_analyst_inputs.mix(
                 ch_site.combine(FRAGPIPE_METADATA_SETUP.out.experiment_annotation).map { q, e -> tuple("site", q, e) })
