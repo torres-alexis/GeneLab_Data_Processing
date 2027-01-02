@@ -7,6 +7,7 @@ Validate GeneLab Proteomics processed datasets.
 import argparse
 import glob
 import os
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -49,6 +50,18 @@ def check_nonempty_file(path, log, required=True):
         return False
     log.write(f"OK: file found: {path}\n")
     return True
+
+
+def check_md5_manifest(path, log):
+    check_nonempty_file(path, log)
+    try:
+        with open(path) as manifest:
+            for number, line in enumerate(manifest, 1):
+                name, _, digest = line.rstrip("\n").partition("\t")
+                if not name.strip() or not re.fullmatch(r"[0-9a-fA-F]{32}", digest):
+                    fail(f"invalid MD5 entry in {path} at line {number}", log)
+    except (OSError, UnicodeError) as exc:
+        fail(f"cannot read MD5 manifest {path}: {exc}", log)
 
 
 def check_nonempty_glob(directory, pattern, log, required=True):
@@ -191,8 +204,8 @@ def main():
             except (OSError, ValueError, zipfile.BadZipFile) as exc:
                 fail(str(exc), log)
 
-            check_nonempty_file(os.path.join(post_dir, f"raw_md5sum{post_suffix}.tsv"), log)
-            check_nonempty_file(os.path.join(post_dir, f"processed_md5sum{post_suffix}.tsv"), log)
+            check_md5_manifest(os.path.join(post_dir, f"raw_md5sum{post_suffix}.tsv"), log)
+            check_md5_manifest(os.path.join(post_dir, f"processed_md5sum{post_suffix}.tsv"), log)
 
         log.write("\nValidation completed successfully.\n")
 

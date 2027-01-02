@@ -6,23 +6,19 @@
 """
 
 import os
-import sys
 import hashlib
 import argparse
 import fnmatch
+import stat
+import tempfile
 
 
 def calculate_md5(filepath):
     md5_hash = hashlib.md5()
-    actual_path = os.path.realpath(filepath) if os.path.islink(filepath) else filepath
-    try:
-        with open(actual_path, "rb") as f:
-            for chunk in iter(lambda: f.read(4096), b""):
-                md5_hash.update(chunk)
-        return md5_hash.hexdigest()
-    except OSError as e:
-        sys.stderr.write(f"Error calculating MD5 for {filepath}: {e}\n")
-        return "ERROR"
+    with open(filepath, "rb") as f:
+        for chunk in iter(lambda: f.read(4096), b""):
+            md5_hash.update(chunk)
+    return md5_hash.hexdigest()
 
 
 def walk_files(directory):
@@ -41,27 +37,18 @@ def walk_files(directory):
 
 def collect_raw_files(outdir):
     """Published staging outputs: all regular files under RawData/."""
-    raw_dir = os.path.join(outdir, "RawData")
-    if not os.path.isdir(raw_dir):
-        return []
-    out = []
-    for root, files in walk_files(raw_dir):
-        for fn in files:
-            fp = os.path.join(root, fn)
-            if os.path.isfile(fp):
-                out.append(fp)
-    return sorted(out, key=lambda p: os.path.relpath(p, raw_dir).lower())
+    return collect_matches(os.path.join(outdir, "RawData"), ["*"])
 
 
 def collect_matches(base_dir, patterns):
-    if not os.path.isdir(base_dir):
+    if not os.path.lexists(base_dir):
         return []
     out = []
     for root, files in walk_files(base_dir):
         for fn in files:
             if any(fnmatch.fnmatch(fn, pattern) for pattern in patterns):
                 fp = os.path.join(root, fn)
-                if os.path.isfile(fp):
+                if stat.S_ISREG(os.stat(fp).st_mode):
                     out.append(fp)
     return sorted(out, key=lambda p: os.path.relpath(p, base_dir).lower())
 
@@ -148,22 +135,19 @@ def collect_processed_files(outdir, assay_suffix, processing_info=None):
     return unique
 
 
-def dedup_by_basename(filename):
+def write_manifest(filename, paths, processing_info=None, assay_suffix=""):
     seen = set()
-    lines = []
-    try:
-        with open(filename, "r") as f:
-            for line in f:
-                if not line.strip():
-                    continue
-                key = line.split("\t", 1)[0]
-                if key not in seen:
-                    seen.add(key)
-                    lines.append(line)
-    except FileNotFoundError:
-        return
-    with open(filename, "w") as f:
-        f.writelines(lines)
+    with tempfile.TemporaryDirectory(dir=".") as tmp:
+        staged = os.path.join(tmp, filename)
+        with open(staged, "w") as f:
+            for path in paths:
+                name = f"processing_info{assay_suffix}.zip" if path == processing_info else os.path.basename(path)
+                md5sum = calculate_md5(path)
+                if name not in seen:
+                    f.write(f"{name}\t{md5sum}\n")
+                    seen.add(name)
+        os.replace(staged, filename)
+    return len(seen)
 
 
 def main():
@@ -186,29 +170,18 @@ def main():
 
     if do_raw:
         raw_paths = collect_raw_files(outdir)
-        raw_count = 0
-        with open(raw_md5_file, "w") as f:
-            for filepath in raw_paths:
-                md5sum = calculate_md5(filepath)
-                f.write(f"{os.path.basename(filepath)}\t{md5sum}\n")
-                raw_count += 1
+        raw_count = write_manifest(raw_md5_file, raw_paths)
         print(f"Raw (RawData/*): {raw_count} rows -> {raw_md5_file}")
-        dedup_by_basename(raw_md5_file)
 
     if do_processed:
         print(f"Scanning (processed): {outdir}")
         processed_paths = collect_processed_files(outdir, args.assay_suffix, args.processing_info)
-        processed_lines = []
-        for filepath in processed_paths:
-            md5sum = calculate_md5(filepath)
-            name = f"processing_info{args.assay_suffix}.zip" if filepath == args.processing_info else os.path.basename(filepath)
-            processed_lines.append(f"{name}\t{md5sum}\n")
-        processed_count = len(processed_lines)
-        with open(processed_md5_file, "w") as f:
-            f.writelines(processed_lines)
+        processed_count = write_manifest(processed_md5_file, processed_paths, args.processing_info, args.assay_suffix)
         print(f"Processed: {processed_count} rows -> {processed_md5_file}")
-        dedup_by_basename(processed_md5_file)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as exc:
+        raise SystemExit(f"Failed to generate MD5 checksums: {exc}")
