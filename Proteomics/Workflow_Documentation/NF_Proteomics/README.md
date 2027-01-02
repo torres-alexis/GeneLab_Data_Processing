@@ -383,7 +383,7 @@ nextflow run NF_PPP_1.0.0/main.nf \
 **Version Capturing and Processed-Data Protocol Generation**
 
    - Output:
-     - GeneLab/software_versions_GLProteomics.md (markdown table of software versions used in the workflow)
+     - GeneLab/software_versions_GLProteomics.md (markdown table listing all observed versions of each program)
      - GeneLab/processed_data_protocol_GLProteomics.txt (processed-data protocol text)
 
 <br>

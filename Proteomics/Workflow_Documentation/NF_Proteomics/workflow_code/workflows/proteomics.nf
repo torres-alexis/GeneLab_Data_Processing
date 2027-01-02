@@ -692,8 +692,6 @@ workflow PROTEOMICS {
         FRAGPIPEANALYSTR(ch_out_dir, ch_fp_with_annot)
         ch_published = ch_published.mix(pub_fpar(FRAGPIPEANALYSTR.out.published, ch_root))
 
-        ch_lfq_versions = ch_lfq_versions.mix(ch_tmt_versions).mix(FRAGPIPEANALYSTR.out.versions)
-
         // Software version capturing
         ch_software_versions = Channel.empty()
             | mix(FRAGPIPE_METADATA_SETUP.out.versions)
@@ -701,6 +699,7 @@ workflow PROTEOMICS {
             | mix(ch_pmultiqc_versions)
             | mix(ch_lfq_versions)
             | mix(ch_tmt_versions)
+            | mix(FRAGPIPEANALYSTR.out.versions)
         ch_software_versions
             | unique
             | collectFile(newLine: true)

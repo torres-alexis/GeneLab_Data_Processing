@@ -5,14 +5,14 @@ Input: YAML file with format:
   "TaskName":
       "SoftwareName": version
 
-Output: software_versions*.md (markdown table) and software_versions*.yaml
+Output: Markdown and YAML summaries and a JSON record of task versions.
 """
 from __future__ import annotations
+import json
 import re
 from pathlib import Path
 
 import yaml
-from packaging import version
 
 
 CONFIG = {
@@ -39,18 +39,6 @@ SKIP_SOFTWARE = {"file", "wget", "python", "nextflow"}
 SKIP_FRAGPIPE_INTERNAL = {"batmass", "msfragger", "msbooster", "diann", "percolator", "ionquant"}
 
 
-class NumericAsStringSafeLoader(yaml.SafeLoader):
-    """YAML loader that does NOT coerce ints/floats; numeric-looking scalars stay as strings."""
-
-
-for ch, resolvers in list(NumericAsStringSafeLoader.yaml_implicit_resolvers.items()):
-    NumericAsStringSafeLoader.yaml_implicit_resolvers[ch] = [
-        (tag, regexp)
-        for tag, regexp in resolvers
-        if tag not in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float")
-    ]
-
-
 def _represent_str_always_quoted(dumper, data: str):
     return dumper.represent_scalar("tag:yaml.org,2002:str", data, style='"')
 
@@ -72,28 +60,25 @@ def normalize_name(name: str, known_names: list) -> str:
     return name
 
 
-def compare_versions(v1, v2):
-    """Safely compare version strings."""
-    try:
-        return version.parse(str(v1)) > version.parse(str(v2))
-    except version.InvalidVersion:
-        return str(v1) > str(v2)
+def task_versions(versions_path, known_names):
+    with versions_path.open() as stream:
+        document = yaml.compose(stream, Loader=yaml.SafeLoader)
+    if not isinstance(document, yaml.MappingNode):
+        raise ValueError("Expected task-to-software version mappings")
 
-
-def prefer_more_precise_representation(new_version: str, existing_version: str) -> bool:
-    """When versions are equal numerically, prefer the one with more precision."""
-    try:
-        if version.parse(new_version) == version.parse(existing_version):
-            new_digits = len(re.sub(r"\D", "", new_version))
-            existing_digits = len(re.sub(r"\D", "", existing_version))
-            if new_digits != existing_digits:
-                return new_digits > existing_digits
-            return len(new_version) > len(existing_version)
-    except version.InvalidVersion:
-        if new_version == existing_version:
-            return False
-        return len(new_version) > len(existing_version)
-    return False
+    records = set()
+    for task, packages in document.value:
+        if packages.tag == "tag:yaml.org,2002:null":
+            continue
+        if not isinstance(packages, yaml.MappingNode):
+            raise ValueError(f"Expected software versions for {task.value}")
+        for software, value in packages.value:
+            if not isinstance(value, yaml.ScalarNode):
+                raise ValueError(f"Invalid version for {software.value} in {task.value}")
+            name = normalize_name(software.value, known_names)
+            ver = "" if value.tag == "tag:yaml.org,2002:null" else value.value.strip()
+            records.add((task.value, name, ver or "unknown"))
+    return sorted(records)
 
 
 def main(
@@ -104,30 +89,24 @@ def main(
     workflow_version: str = None,
 ):
     software_urls = {name: url for name, url in CONFIG[assay]}
-    known_names = CONFIG[assay]
-    processed_versions = {}
+    records = task_versions(versions_path, CONFIG[assay])
+    provenance = [
+        {"task": task, "program": name, "version": ver}
+        for task, name, ver in records
+    ]
+    output_path.with_suffix(".json").write_text(json.dumps(provenance, indent=2) + "\n")
 
+    observed = {}
     if workflow and workflow_version:
-        processed_versions[workflow] = workflow_version
+        observed[workflow] = {workflow_version}
+    for _, name, ver in records:
+        if name.lower() not in SKIP_SOFTWARE:
+            observed.setdefault(name, set()).add(ver)
 
-    with versions_path.open() as f:
-        data = yaml.load(f, Loader=NumericAsStringSafeLoader)
-        for task_info in data.values():
-            if isinstance(task_info, dict):
-                for software, ver in task_info.items():
-                    if str(software).lower() in SKIP_SOFTWARE:
-                        continue
-                    normalized_name = normalize_name(software, known_names)
-                    ver_str = str(ver).strip("'\"")
-                    if normalized_name not in processed_versions:
-                        processed_versions[normalized_name] = ver_str
-                    else:
-                        existing = processed_versions[normalized_name]
-                        if compare_versions(ver_str, existing) or prefer_more_precise_representation(
-                            ver_str, existing
-                        ):
-                            processed_versions[normalized_name] = ver_str
-
+    processed_versions = {
+        name: "; ".join(sorted(versions - {"unknown"})) or "unknown"
+        for name, versions in observed.items()
+    }
     if not processed_versions:
         print("No software versions found to process")
         return

@@ -6,6 +6,7 @@ process SOFTWARE_VERSIONS {
     output:
         path "software_versions${params.assay_suffix}.md", emit: software_versions
         path "software_versions${params.assay_suffix}.yaml", emit: software_versions_yaml
+        path "software_versions${params.assay_suffix}.json", emit: provenance
 
     script:
     """
