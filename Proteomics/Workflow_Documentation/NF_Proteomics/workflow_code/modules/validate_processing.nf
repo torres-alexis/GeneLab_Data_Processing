@@ -1,4 +1,6 @@
 process VALIDATE_PROCESSING {
+    cache false
+
     input:
         val(ch_outdir)
         path(processing_info)

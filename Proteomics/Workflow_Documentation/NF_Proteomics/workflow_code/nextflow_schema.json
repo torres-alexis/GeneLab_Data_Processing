@@ -305,11 +305,6 @@
           "default": true,
           "description": "Scrub paths from published artifacts during post-processing."
         },
-        "skip_vv": {
-          "type": "boolean",
-          "default": false,
-          "description": "Skip VV_STEP and VV_CONCAT_FILTER. VALIDATE_PROCESSING still runs."
-        },
         "dp_tools_plugin": {
           "type": "string",
           "description": "Path to a dp_tools plugin."

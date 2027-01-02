@@ -23,7 +23,6 @@ include { FRAGPIPEANALYSTR }  from '../modules/fragpipeanalystr.nf'
 include { SOFTWARE_VERSIONS } from '../modules/software_versions.nf'
 include { GENERATE_PROCESSED_PROTOCOL } from '../modules/generate_protocol.nf'
 include { FILTER_TECH_REPS } from '../modules/filter_tech_reps.nf'
-include { VV_STEP; VV_CONCAT_FILTER } from '../modules/vv_step.nf'
 
 include { samplesheetToList } from 'plugin/nf-schema'
 
@@ -413,7 +412,6 @@ workflow PROTEOMICS {
         ch_ratio_single_site = Channel.empty()
         ch_search_versions = Channel.empty()
         ch_pmultiqc_versions = Channel.empty()
-        ch_vv = Channel.empty()
 
         if (ep == 'mzml') {
             // mzML only. MSCONVERT exists but is not wired — convert Thermo .raw upstream.
@@ -507,7 +505,6 @@ workflow PROTEOMICS {
             ch_published = ch_published
                 .mix(pub(FRAGPIPE.out.msstats_csv, ch_root, 'FragPipe'))
                 .mix(pub(FRAGPIPE.out.msstats_ptm_csv, ch_root, 'FragPipe'))
-            ch_vv = FRAGPIPE.out.msstats_csv.map { f -> tuple('fragpipe', f) }
 
             ch_fragpipe_output_dir = FRAGPIPE.out.fragpipe_manifest.map { fragpipe_manifest -> fragpipe_manifest.parent }
             PMULTIQC(output_dir.map { item -> item + "/pmultiqc" }, ch_fragpipe_output_dir)
@@ -550,7 +547,11 @@ workflow PROTEOMICS {
                 require_under(fp_root, tmt_table_pats('single-site', tmt_quant), "${tmt_quant}_single-site_*.tsv")
             }
 
-            ch_msstats_csv = files_ch(existing_under(fp_root, ['msstats.csv']))
+            def msstats = existing_under(fp_root, ['msstats.csv'])
+            if (msstats && msstats[0].size() == 0) {
+                error "entry_point=fragpipe_output: empty file: ${msstats[0]}"
+            }
+            ch_msstats_csv = files_ch(msstats)
             ch_msstats_ptm = files_ch(existing_under(fp_root, ['msstats_ptm.csv']))
             ch_combined_protein = files_ch(existing_under(fp_root, ['combined_protein.tsv']))
             ch_combined_peptide = files_ch(existing_under(fp_root, ['combined_peptide.tsv']))
@@ -564,8 +565,6 @@ workflow PROTEOMICS {
             ch_ratio_peptide = files_ch(existing_under(fp_root, tmt_table_pats('peptide', 'ratio')))
             ch_ratio_gene = files_ch(existing_under(fp_root, tmt_table_pats('gene', 'ratio')))
             ch_ratio_single_site = files_ch(existing_under(fp_root, tmt_table_pats('single-site', 'ratio')))
-
-            ch_vv = ch_msstats_csv.map { f -> tuple('fragpipe', f) }
 
             if (is_fp_workdir(fp_root)) {
                 PMULTIQC(output_dir.map { item -> item + "/pmultiqc" }, Channel.value(fp_root))
@@ -646,7 +645,6 @@ workflow PROTEOMICS {
             ch_published = ch_published
                 .mix(pub(MSSTATS.out.comparison, ch_root, 'MSstats'))
                 .mix(pub(MSSTATS.out.contrasts, ch_root, 'MSstats'))
-            ch_vv = ch_vv.mix(MSSTATS.out.comparison.map { f -> tuple('msstats', f) })
         }
         if (params.fragpipe_workflow?.startsWith('TMT')) {
             MSSTATSTMT(
@@ -660,7 +658,6 @@ workflow PROTEOMICS {
                 .mix(pub(MSSTATSTMT.out.contrasts, ch_root, 'MSstatsTMT'))
                 .mix(pub(MSSTATSTMT.out.conditions_notice, ch_root, 'MSstatsTMT'))
                 .mix(pub(MSSTATSTMT.out.runs_notice, ch_root, 'MSstatsTMT'))
-            ch_vv = ch_vv.mix(MSSTATSTMT.out.comparison.map { f -> tuple('msstatstmt', f) })
         }
         if (is_phospho) {
             def ch_ptm_workflow
@@ -694,16 +691,6 @@ workflow PROTEOMICS {
         ch_fp_with_annot = ch_fp_analyst_inputs.combine(gene_annotations_url)
         FRAGPIPEANALYSTR(ch_out_dir, ch_fp_with_annot)
         ch_published = ch_published.mix(pub_fpar(FRAGPIPEANALYSTR.out.published, ch_root))
-        ch_vv = ch_vv.mix(
-            FRAGPIPEANALYSTR.out.published.map { kind, files -> tuple("fpar_${kind}", files_only(as_list(files))) }
-        )
-        if (!params.skip_vv) {
-            VV_STEP(ch_out_dir, ch_vv)
-            VV_CONCAT_FILTER(ch_out_dir, VV_STEP.out.log.collect())
-            ch_published = ch_published
-                .mix(pub(VV_STEP.out.log, ch_root, 'VV_Logs'))
-                .mix(pub(VV_CONCAT_FILTER.out.logs, ch_root, 'VV_Logs'))
-        }
 
         ch_lfq_versions = ch_lfq_versions.mix(ch_tmt_versions).mix(FRAGPIPEANALYSTR.out.versions)
 

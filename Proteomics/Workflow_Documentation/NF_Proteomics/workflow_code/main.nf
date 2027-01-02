@@ -11,7 +11,6 @@ params {
     fp_analyst_volcano_show_gene: Boolean
     fp_analyst_zip: Boolean
     clean_paths: Boolean
-    skip_vv: Boolean
     post_processing: Boolean
     version: Boolean
     help: Boolean

@@ -147,6 +147,7 @@ def main():
     outdir = os.path.abspath(args.outdir)
     output = args.output or f"validate_processed_proteomics{args.assay_suffix}.log"
     suffix = args.assay_suffix
+    suffix_pattern = glob.escape(suffix)
 
     with open(output, "w") as log:
         log.write("NF_Proteomics processed output validation\n")
@@ -159,7 +160,7 @@ def main():
 
         fragpipe = os.path.join(outdir, "FragPipe")
         if os.path.isdir(fragpipe):
-            fp_zip = glob.glob(os.path.join(glob.escape(fragpipe), f"fragpipe{suffix}.zip"))
+            fp_zip = glob.glob(os.path.join(glob.escape(fragpipe), f"fragpipe{suffix_pattern}.zip"))
             tables = []
             for pat in (
                 "combined_protein.tsv",
@@ -177,30 +178,39 @@ def main():
         for qc_dir in ("pmultiqc", "MultiQC"):
             d = os.path.join(outdir, qc_dir)
             if os.path.isdir(d):
-                check_nonempty_glob(d, f"multiqc*{suffix}*", log, required=False)
+                check_nonempty_glob(d, f"multiqc*{suffix_pattern}*", log, required=False)
 
         # MSstats / MSstatsTMT
         comparison_files = []
         for dirname, pat in (
-            ("MSstats", f"msstats_comparison{suffix}.csv"),
-            ("MSstatsTMT", f"msstatstmt_comparison{suffix}.csv"),
+            ("MSstats", f"msstats_comparison{suffix_pattern}.csv"),
+            ("MSstatsTMT", f"msstatstmt_comparison{suffix_pattern}.csv"),
         ):
             d = os.path.join(outdir, dirname)
             if os.path.isdir(d):
                 comparison_files.extend(check_nonempty_glob(d, pat, log, required=True))
 
-        # FPAR
+        for dirname, pattern in (
+            ("MSstatsTMTPTM", f"msstatstmtptm_*comparison*{suffix_pattern}.csv"),
+            ("processing_info", f"FragPipeAnalystR_*{suffix_pattern}.RData"),
+        ):
+            for path in sorted(glob.glob(os.path.join(glob.escape(outdir), dirname, pattern))):
+                check_nonempty_file(path, log)
+
         fpar = os.path.join(outdir, "FragPipeAnalystR")
         de_files = []
         if os.path.isdir(fpar):
-            de_files = check_nonempty_glob(
-                fpar,
-                os.path.join("**", f"DE_results_*{suffix}.csv"),
-                log,
-                required=True,
-            )
+            for path in sorted(glob.glob(os.path.join(glob.escape(fpar), "**", "*"), recursive=True)):
+                if os.path.isdir(path):
+                    continue
+                relative = Path(path).relative_to(fpar)
+                if len(relative.parts) <= 2 and not relative.stem.endswith(suffix):
+                    continue
+                check_nonempty_file(path, log)
+                if fnmatch.fnmatch(relative.name, f"DE_results_*{suffix_pattern}.csv"):
+                    de_files.append(path)
             if not de_files:
-                fail("FragPipeAnalystR/ exists but no DE_results_*.csv", log)
+                fail(f"FragPipeAnalystR/ exists but no DE_results_*{suffix}.csv", log)
 
         if check_decoys:
             check_decoy_free(
