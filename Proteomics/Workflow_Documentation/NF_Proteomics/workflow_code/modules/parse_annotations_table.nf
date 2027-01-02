@@ -4,9 +4,10 @@
 
 process PARSE_ANNOTATIONS_TABLE {
   tag "Organism: ${organism_sci}"
+  cache 'deep'
 
   input:
-    val(annotations_csv_url_string)
+    tuple val(annotations_source), path(annotations_csv)
     val(organism_sci)
     val(require_row)
 
@@ -17,17 +18,10 @@ process PARSE_ANNOTATIONS_TABLE {
 
   exec:
     def organisms = [:]
-    if (annotations_csv_url_string.startsWith('http://') || annotations_csv_url_string.startsWith('https://')) {
-      annotations_csv_url_string.toURL().splitEachLine(",") { fields ->
-        if (fields.size() > 1) {
-          organisms[fields[1]] = fields
-        }
-      }
-    } else {
-      new File(annotations_csv_url_string).splitEachLine(",") { fields ->
-        if (fields.size() > 1) {
-          organisms[fields[1]] = fields
-        }
+    def table = annotations_csv ?: annotations_source.toURL()
+    table.splitEachLine(",") { fields ->
+      if (fields.size() > 1) {
+        organisms[fields[1]] = fields
       }
     }
 

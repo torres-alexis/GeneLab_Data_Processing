@@ -72,9 +72,13 @@ def takeFirst(p) {
     return p instanceof List ? p[0] : p
 }
 
-def isRemoteSrc(meta) {
-    def src = meta.data_file.toString()
+def isRemoteSrc(src) {
     return src.startsWith('s3://') || src.startsWith('http://') || src.startsWith('https://')
+}
+
+def referenceInput(source) {
+    def src = source.toString()
+    return tuple(src, isRemoteSrc(src) ? [] : file(src, checkIfExists: true, glob: false))
 }
 
 def remapLfqFractionIds(metas, is_tmt) {
@@ -302,7 +306,7 @@ workflow PROTEOMICS {
         if (params.reference_table) {
             def require_organism_row = !params.uniprot_id && !params.reference_proteome
             PARSE_ANNOTATIONS_TABLE(
-                Channel.value(params.reference_table),
+                Channel.value(referenceInput(params.reference_table)),
                 ch_organism_sci,
                 Channel.value(require_organism_row)
             )
@@ -319,7 +323,8 @@ workflow PROTEOMICS {
             proteome = GET_PROTEOME.out.proteome_fasta
             ch_published = ch_published.mix(pub(GET_PROTEOME.out.proteome_fasta, ch_root, 'Proteome'))
         } else if (params.reference_proteome) {
-            ADD_DECOYS_CONTAMS(output_dir, file(params.reference_proteome))
+            def fasta = file(params.reference_proteome, checkIfExists: true, glob: false)
+            ADD_DECOYS_CONTAMS(output_dir, tuple(fasta.name, fasta))
             proteome = ADD_DECOYS_CONTAMS.out.proteome_fasta
             ch_published = ch_published.mix(pub(ADD_DECOYS_CONTAMS.out.proteome_fasta, ch_root, 'Proteome'))
         } else if (ep == 'mzml' && params.reference_table) {
@@ -328,10 +333,11 @@ workflow PROTEOMICS {
                     if (!src) {
                         error "ERROR: No proteome in reference_table for this organism. Specify uniprot_id or reference_proteome."
                     }
-                    src
+                    referenceInput(src)
                 }
             FETCH_REFERENCE_PROTEOME(output_dir, ch_proteome_source)
-            ADD_DECOYS_CONTAMS(output_dir, FETCH_REFERENCE_PROTEOME.out.proteome_fasta)
+            def ch_fasta = FETCH_REFERENCE_PROTEOME.out.proteome_fasta.map { fasta -> tuple(fasta.name, fasta) }
+            ADD_DECOYS_CONTAMS(output_dir, ch_fasta)
             proteome = ADD_DECOYS_CONTAMS.out.proteome_fasta
             ch_published = ch_published
                 .mix(pub(FETCH_REFERENCE_PROTEOME.out.proteome_fasta, ch_root, 'Proteome'))
@@ -378,7 +384,7 @@ workflow PROTEOMICS {
         if (ep == 'mzml') {
             // mzML only. MSCONVERT exists but is not wired — convert Thermo .raw upstream.
             samples_full.branch { meta ->
-                remote: isRemoteSrc(meta)
+                remote: isRemoteSrc(meta.data_file.toString())
                 local: true
             }.set { ch_src }
             COPY_INPUT(ch_out_dir, ch_src.local.map { meta -> tuple(meta, file(meta.data_file.toString())) })

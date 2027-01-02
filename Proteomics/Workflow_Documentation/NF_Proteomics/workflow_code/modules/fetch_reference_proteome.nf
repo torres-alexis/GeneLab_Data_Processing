@@ -2,10 +2,11 @@
 // Figshare ndownloader URLs rewritten like RNAseq annotate_dge_table.R → api.figshare.com/v2/file/download/{id}
 // Download pattern matches RNAseq download_references.nf (wget keeps remote filename).
 process FETCH_REFERENCE_PROTEOME {
+    cache 'deep'
 
     input:
     val(output_dir)
-    val(proteome_source)
+    tuple val(proteome_source), path(local_fasta, stageAs: 'input/*')
 
     output:
     path("*.fa*"), emit: proteome_fasta
@@ -19,6 +20,7 @@ process FETCH_REFERENCE_PROTEOME {
     }
     """
     src='${src}'
+    local_fasta=${local_fasta}
     download_url='${download_url}'
     echo "Staging reference proteome from: \$src"
     if [[ "\$download_url" != "\$src" ]]; then
@@ -35,9 +37,9 @@ process FETCH_REFERENCE_PROTEOME {
         wget --content-disposition --trust-server-names \\
             --retry-connrefused --waitretry=1 --read-timeout=20 --timeout=15 -t 3 \\
             --directory-prefix temp_fasta "\$download_url"
-    elif [[ -f "\$src" ]]; then
+    elif [[ -f "\$local_fasta" ]]; then
         echo "Detected local file"
-        cp -P "\$src" "temp_fasta/\$(basename "\$src")"
+        cp -L "\$local_fasta" temp_fasta/
     else
         echo "ERROR: Unknown proteome source: \$src"
         exit 1

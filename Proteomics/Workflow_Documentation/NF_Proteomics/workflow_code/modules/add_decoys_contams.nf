@@ -1,7 +1,10 @@
 process ADD_DECOYS_CONTAMS {
+    tag "${fasta_name}"
+    cache 'deep'
+
     input:
     val(output_dir)
-    path(proteome_fasta)
+    tuple val(fasta_name), path(proteome_fasta, stageAs: 'input/*')
 
     output:
     path("output/*"), emit: proteome_fasta
