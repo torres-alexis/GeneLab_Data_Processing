@@ -27,6 +27,7 @@ include { validateParameters; paramsHelp } from 'plugin/nf-schema'
 
 workflow {
     main:
+        def processing_trace = null
         if (params.help || params.helpFull) {
             println paramsHelp(fullHelp: params.helpFull, showHidden: params.showHidden)
             exit 0
@@ -41,12 +42,28 @@ Workflow Version: ${workflow.manifest.version}"""
                 POST_PROCESSING_WORKFLOW()
                 ch_pub = POST_PROCESSING_WORKFLOW.out.published
             } else {
+                if (!workflow.preview && !workflow.stubRun) {
+                    processing_trace = ProcessingInfo.traceConfig()
+                    if (!processing_trace)
+                        log.warn "Execution trace disabled. Skipping Nextflow processing records."
+                }
                 PROTEOMICS()
                 ch_pub = PROTEOMICS.out.published
             }
         }
     publish:
         published = ch_pub
+
+    onComplete:
+        if (processing_trace && workflow.success && !workflow.stats.ignoredCount) {
+            try {
+                def results = workflow.outputDir.resolve(PROTEOMICS.out.results_dir.getVal())
+                ProcessingInfo.save(results, params.assay_suffix, workflow, processing_trace)
+            } catch (Exception e) {
+                log.error "Could not save processing records: ${e.message}"
+                nextflow.Global.session.abort(e)
+            }
+        }
 }
 
 output {

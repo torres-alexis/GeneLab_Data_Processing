@@ -744,4 +744,5 @@ workflow PROTEOMICS {
 
     emit:
         published = ch_published
+        results_dir = ch_root
 }
