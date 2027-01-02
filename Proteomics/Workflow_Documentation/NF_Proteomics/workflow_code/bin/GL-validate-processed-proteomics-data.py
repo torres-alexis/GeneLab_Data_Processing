@@ -5,6 +5,7 @@ Validate GeneLab Proteomics processed datasets.
 """
 
 import argparse
+import fnmatch
 import glob
 import os
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from decoy_contam import scan_table
-from package_processing_info import check_processing_records
+from package_processing_info import RECORD_STEMS
 
 
 def fail(message, log):
@@ -50,6 +51,25 @@ def check_nonempty_file(path, log, required=True):
         return False
     log.write(f"OK: file found: {path}\n")
     return True
+
+
+def check_processing_records(source, archive, suffix):
+    plain = all((source / f"{stem}.txt").is_file() for stem in RECORD_STEMS)
+    for stem in RECORD_STEMS:
+        name = f"{stem}{suffix}.txt"
+        record = source / (f"{stem}.txt" if plain else name)
+        records = list(source.glob(f"{stem}*.txt"))
+        if records != [record]:
+            raise ValueError(f"Expected only {record.name}, found: {', '.join(p.name for p in records) or 'none'}")
+        if not record.is_file() or not record.stat().st_size:
+            raise ValueError(f"missing or empty file: {record}")
+
+        member = f"processing_info/{name}"
+        matches = fnmatch.filter(archive.namelist(), f"processing_info/{stem}*.txt")
+        if matches != [member]:
+            raise ValueError(f"Expected only {member}, found: {', '.join(matches) or 'none'}")
+        if not archive.getinfo(member).file_size:
+            raise ValueError(f"empty archive member: {member}")
 
 
 def check_md5_manifest(path, log):

@@ -9,24 +9,14 @@ from clean_paths import scrub_nextflow_log_text, scrub_parameter_text
 from generate_md5sums import walk_files
 
 
+RECORD_STEMS = ("nextflow_processing_info", "nextflow_run_command")
+
+
 def archive_name(relative, suffix):
     if relative.parent == Path(".") and relative.match("nextflow*.txt"):
-        if not relative.name.endswith(f"{suffix}.txt"):
+        if relative.stem in RECORD_STEMS or not relative.name.endswith(f"{suffix}.txt"):
             relative = relative.with_name(f"{relative.stem}{suffix}.txt")
     return Path("processing_info") / relative
-
-
-def check_processing_records(source, archive, suffix):
-    for pattern in ("nextflow_processing_info*.txt", "nextflow_run_command*.txt"):
-        records = sorted(source.glob(pattern))
-        if not records:
-            raise ValueError(f"missing file matching: {source / pattern}")
-        for record in records:
-            if not record.is_file() or not record.stat().st_size:
-                raise ValueError(f"missing or empty file: {record}")
-            member = archive_name(record.relative_to(source), suffix).as_posix()
-            if member not in archive.namelist() or not archive.getinfo(member).file_size:
-                raise ValueError(f"missing or empty archive member: {member}")
 
 
 def package_processing_info(source, suffix, clean_paths):
@@ -54,7 +44,6 @@ def package_processing_info(source, suffix, clean_paths):
                         archive.writestr(info, cleaned, compress_type=zipfile.ZIP_DEFLATED)
                         continue
                 archive.write(path, member)
-        check_processing_records(source, archive, suffix)
 
 
 if __name__ == "__main__":

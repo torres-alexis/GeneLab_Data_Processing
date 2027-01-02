@@ -59,10 +59,10 @@ workflow POST_PROCESSING {
             ch_processed_md5
         )
 
-        ch_root = Channel.value(results_dir)
-        ch_published = pub(PACKAGE_PROCESSING_INFO.out.zip, ch_root, 'GeneLab')
-            .mix(pub(GENERATE_MD5SUMS.out.md5sum, ch_root, 'GeneLab'))
-            .mix(pub(VALIDATE_PROCESSING.out.validation_log, ch_root, 'GeneLab'))
+        ch_validated_root = VALIDATE_PROCESSING.out.validation_log.map { _log -> results_dir }
+        ch_outputs = PACKAGE_PROCESSING_INFO.out.zip
+            .mix(GENERATE_MD5SUMS.out.md5sum, VALIDATE_PROCESSING.out.validation_log)
+        ch_published = pub(ch_outputs, ch_validated_root, 'GeneLab')
 
     emit:
         published = ch_published
