@@ -734,6 +734,12 @@ volcano_ncol <- if (volcano_name_col && !is.null(de_gene_col)) de_gene_col else 
 for (i in seq_along(contrast_names)) {
   tryCatch({
     p_v <- plot_volcano(de_se, contrast_names[i], name_col = volcano_ncol, add_names = volcano_add_names, alpha = de_alpha, lfc = de_lfc)
+    for (layer in p_v$layers) {
+      if (inherits(layer$geom, "GeomTextRepel")) {
+        layer$geom_params$seed <- 40L
+        layer$geom_params$max.time <- Inf
+      }
+    }
     j <- match(contrast_names[i], manual_contrasts)
     vol_label <- comp_names[j]
     p_v <- p_v + ggplot2::labs(title = vol_label, subtitle = NULL)
