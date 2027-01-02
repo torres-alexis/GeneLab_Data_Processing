@@ -193,6 +193,12 @@ workflow PROTEOMICS {
             error "--fragpipe_output is only used with --entry_point fragpipe_output."
         }
 
+        def staged_proteome = (ep == 'mzml') || params.uniprot_id || params.reference_proteome
+        def contam_prefix = params.philosopher_contaminants_prefix ?: ''
+        if (staged_proteome && params.philosopher_contaminants && !(contam_prefix in ['', 'contam_'])) {
+            error "When adding cRAP sequences, set --philosopher_contaminants_prefix to 'contam_' or an empty string for untagged sequences."
+        }
+
         def is_tmt = params.fragpipe_workflow?.startsWith('TMT')
         def is_phospho = params.fragpipe_workflow == 'TMT16-phospho'
         def fp_levels = resolve_fp_levels(params.fp_analyst_levels, is_tmt)
@@ -346,7 +352,6 @@ workflow PROTEOMICS {
         }
 
         proteome = Channel.empty()
-        def staged_proteome = (ep == 'mzml') || params.uniprot_id || params.reference_proteome
         if (params.uniprot_id) {
             GET_PROTEOME(output_dir)
             proteome = GET_PROTEOME.out.proteome_fasta

@@ -9,7 +9,7 @@ process DROP_DECOYS_CONTAMS {
 
     script:
     def decoy_prefix = (params.philosopher_decoy_prefix != null && params.philosopher_decoy_prefix != '') ? params.philosopher_decoy_prefix : 'rev_'
-    def contam_prefix = params.philosopher_contaminants_prefix != null ? params.philosopher_contaminants_prefix : 'contam_'
+    def contam_prefix = params.philosopher_contaminants_prefix ?: ''
     """
     mkdir -p cleaned
     decoy_contam.py \\

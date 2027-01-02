@@ -314,7 +314,7 @@ nextflow run NF_PPP_1.0.0/main.nf \
 * `--philosopher_enzyme` - Enzyme for digestion: trypsin, lys_c, lys_n, glu_c, chymotrypsin (type: string, default: "trypsin")
 * `--philosopher_spike_in` - Path to spike-in FASTA file to add to database (e.g., iRT peptides) (type: string, default: null)
 * `--philosopher_contaminants` - Add cRAP protein sequences to database (type: boolean, default: true)
-* `--philosopher_contaminants_prefix` - Philosopher `--contamprefix` (`contam_`). Empty/null = untagged. (type: string, default: "contam_")
+* `--philosopher_contaminants_prefix` - Tag new cRAP entries with `contam_`. Use a custom prefix only when filtering existing data without adding cRAP. Set `""` or `null` to disable contaminant tagging and filtering. (type: string, default: "contam_")
 * `--philosopher_decoy_prefix` - Prefix for decoy sequences. Must match `database.decoy-tag` if set in a custom FragPipe workflow. (type: string, default: "rev_")
 * `--philosopher_decoys` - Add decoy sequences to database (type: boolean, default: true)
 * `--fp_analyst_levels` - Comma-separated FragPipeAnalystR levels. LFQ supports `protein` and `peptide`. TMT also supports `gene` and `site`. By default, all supported levels are selected. (type: string, default: null)

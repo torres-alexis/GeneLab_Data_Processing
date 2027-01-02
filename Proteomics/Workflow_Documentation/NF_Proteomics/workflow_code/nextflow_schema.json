@@ -120,7 +120,7 @@
         "philosopher_contaminants_prefix": {
           "type": "string",
           "default": "contam_",
-          "description": "Philosopher --contamprefix. Empty leaves new cRAP sequences untagged."
+          "description": "Tag new cRAP entries with contam_. Use a custom prefix only when filtering existing data without adding cRAP. Set \"\" or null to disable contaminant tagging and filtering."
         },
         "philosopher_decoy_prefix": {
           "type": "string",

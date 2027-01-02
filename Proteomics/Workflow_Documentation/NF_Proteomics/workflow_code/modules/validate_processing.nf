@@ -10,7 +10,7 @@ process VALIDATE_PROCESSING {
     script:
         def processed_dir_arg = "'" + ch_outdir.toString().replace("'", "'\\''") + "'"
         def decoy_prefix = (params.philosopher_decoy_prefix != null && params.philosopher_decoy_prefix != '') ? params.philosopher_decoy_prefix : 'rev_'
-        def contam_prefix = params.philosopher_contaminants_prefix != null ? params.philosopher_contaminants_prefix : 'contam_'
+        def contam_prefix = params.philosopher_contaminants_prefix ?: ''
         """
         GL-validate-processed-proteomics-data.py \\
             --outdir ${processed_dir_arg} \\
