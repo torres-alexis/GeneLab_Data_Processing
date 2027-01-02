@@ -18,6 +18,10 @@ process ADD_DECOYS_CONTAMS {
     """
     set -euo pipefail
     input_fasta=${proteome_fasta}
+    if [[ ! -s "\$input_fasta" ]]; then
+        echo "ERROR: Missing or empty proteome FASTA: \$input_fasta" >&2
+        exit 1
+    fi
 
     add_decoys_contams.py inspect "\$input_fasta" \\
         --decoy-prefix ${decoy_tag} \\

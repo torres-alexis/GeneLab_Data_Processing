@@ -57,12 +57,13 @@ process FETCH_REFERENCE_PROTEOME {
 
     mv temp_fasta/* ./
 
-    if ! ls *.fa* &> /dev/null; then
-        echo "ERROR: Failed to stage proteome FASTA"
+    fasta=( *.fa* )
+    if [[ ! -s "\${fasta[0]}" ]]; then
+        echo "ERROR: Missing or empty proteome FASTA from \$src" >&2
         exit 1
     fi
 
     rm -rf temp_fasta
-    echo "Successfully staged: \$(ls *.fa* | head -1)"
+    echo "Successfully staged: \${fasta[0]}"
     """
 }
