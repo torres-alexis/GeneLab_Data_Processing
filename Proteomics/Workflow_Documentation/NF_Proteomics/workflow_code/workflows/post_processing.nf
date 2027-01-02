@@ -10,7 +10,7 @@ def as_list(x) {
 }
 
 def dest_file(root, dir, f) {
-    return ["${root}/${dir}/${f.name}".toString(), f]
+    return ["${root}/${dir}/${f.baseName}${params.assay_suffix}.${f.extension}".toString(), f]
 }
 
 def pub(ch, root, dir) {
@@ -39,12 +39,15 @@ workflow POST_PROCESSING {
 
         ch_processing_info = ch_processing_info
             .combine( ch_processed_dir )
-            .map { info, _dir -> info }
+            .map { info, _dir ->
+                def records = files(info.resolve('**'), type: 'any', hidden: true)
+                tuple(info, records.sort())
+            }
         ch_processed_directory = ch_processed_directory
             .combine( ch_processed_dir )
             .map { outdir, _dir -> outdir }
 
-        PACKAGE_PROCESSING_INFO(ch_processing_info, processed_dir)
+        PACKAGE_PROCESSING_INFO(ch_processing_info)
         GENERATE_MD5SUMS(
             ch_processed_directory
                 .combine(channel.of('raw', 'processed'))
@@ -54,6 +57,7 @@ workflow POST_PROCESSING {
         ch_processed_md5 = GENERATE_MD5SUMS.out.md5sum.filter { f -> f.name.startsWith('processed_') }
         VALIDATE_PROCESSING(
             ch_processed_directory,
+            PACKAGE_PROCESSING_INFO.out.zip,
             ch_raw_md5,
             ch_processed_md5
         )

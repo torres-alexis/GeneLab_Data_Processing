@@ -1,21 +1,16 @@
 process PACKAGE_PROCESSING_INFO {
+    cache 'deep'
+
     input:
-        path(processing_info)
-        val(ch_outdir)
+        tuple path(processing_info), val(_records)
 
     output:
-        path("processing_info${params.assay_suffix}.zip"), emit: zip
+        path('processing_info.zip'), emit: zip
 
     script:
+    def clean = params.clean_paths ? '--clean-paths' : ''
+    def suffix_arg = "'" + params.assay_suffix.replace("'", "'\\''") + "'"
     """
-    for f in ${processing_info}/nextflow*.txt; do
-        # Add assay suffix to the end of nextflow*.txt files before .txt extension, if not already present
-        if [[ "\$f" != *"${params.assay_suffix}.txt" ]]; then
-            mv "\$f" "\${f%.txt}${params.assay_suffix}.txt"
-        fi
-    done
-        
-    # Zip 
-    zip -r processing_info${params.assay_suffix}.zip processing_info
+    package_processing_info.py "${processing_info}" --assay-suffix=${suffix_arg} ${clean}
     """
 }

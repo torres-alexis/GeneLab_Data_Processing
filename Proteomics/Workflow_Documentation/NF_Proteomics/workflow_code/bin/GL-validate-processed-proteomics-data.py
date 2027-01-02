@@ -8,10 +8,12 @@ import argparse
 import glob
 import os
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from decoy_contam import scan_table
+from package_processing_info import check_processing_records
 
 
 def fail(message, log):
@@ -82,6 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description="Validate NF_Proteomics processed outputs.")
     parser.add_argument("--outdir", required=True, help="Completed workflow output root")
     parser.add_argument("--assay_suffix", default="", help="e.g. _GLProteomics")
+    parser.add_argument("--staged", action="store_true", help="Check the staged ZIP and MD5 files in the working directory")
     parser.add_argument("--output", default=None, help="Validation log filename")
     parser.add_argument(
         "--require-post-processing",
@@ -178,22 +181,18 @@ def main():
             for dirname in ("GeneLab", "processing_info"):
                 check_dir(os.path.join(outdir, dirname), log, required=True)
 
-            processing_info_dir = os.path.join(outdir, "processing_info")
-            check_nonempty_glob(
-                processing_info_dir,
-                f"nextflow_processing_info*{suffix}.txt",
-                log,
-            )
-            check_nonempty_glob(
-                processing_info_dir,
-                f"nextflow_run_command*{suffix}.txt", log
-            )
+            post_dir = "." if args.staged else os.path.join(outdir, "GeneLab")
+            post_suffix = "" if args.staged else suffix
+            archive_path = os.path.join(post_dir, f"processing_info{post_suffix}.zip")
+            check_nonempty_file(archive_path, log)
+            try:
+                with zipfile.ZipFile(archive_path) as archive:
+                    check_processing_records(Path(outdir) / "processing_info", archive, suffix)
+            except (OSError, ValueError, zipfile.BadZipFile) as exc:
+                fail(str(exc), log)
 
-            check_nonempty_file(os.path.join(outdir, "GeneLab", f"raw_md5sum{suffix}.tsv"), log)
-            check_nonempty_file(os.path.join(outdir, "GeneLab", f"processed_md5sum{suffix}.tsv"), log)
-            check_nonempty_file(
-                os.path.join(outdir, "GeneLab", f"processing_info{suffix}.zip"), log
-            )
+            check_nonempty_file(os.path.join(post_dir, f"raw_md5sum{post_suffix}.tsv"), log)
+            check_nonempty_file(os.path.join(post_dir, f"processed_md5sum{post_suffix}.tsv"), log)
 
         log.write("\nValidation completed successfully.\n")
 

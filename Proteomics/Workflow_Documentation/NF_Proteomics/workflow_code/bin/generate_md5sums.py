@@ -71,7 +71,7 @@ def collect_first_match(base_dir, pattern):
     return matches[:1]
 
 
-def collect_processed_files(outdir, assay_suffix):
+def collect_processed_files(outdir, assay_suffix, processing_info=None):
     out = []
     out.extend(collect_matches(os.path.join(outdir, "RawBeans"), [f"rawbeans_report{assay_suffix}.zip"]))
     out.extend(collect_matches(os.path.join(outdir, "Metadata"), [
@@ -122,15 +122,24 @@ def collect_processed_files(outdir, assay_suffix):
     out.extend(collect_first_match(fpa_dir, f"SampleTable{assay_suffix}.csv"))
     out.extend(collect_first_match(fpa_dir, f"contrasts{assay_suffix}.csv"))
 
-    out.extend(collect_matches(os.path.join(outdir, "GeneLab"), [
+    genelab = os.path.join(outdir, "GeneLab")
+    out.extend(collect_matches(genelab, [
         f"software_versions{assay_suffix}.md",
-        f"processing_info{assay_suffix}.zip",
         f"processed_data_protocol{assay_suffix}.txt",
     ]))
+    if processing_info:
+        out.append(processing_info)
+    else:
+        out.extend(collect_matches(genelab, [f"processing_info{assay_suffix}.zip"]))
+
+    def published_path(path):
+        if path == processing_info:
+            return os.path.join("GeneLab", os.path.basename(path)).lower()
+        return os.path.relpath(path, outdir).lower()
 
     seen = set()
     unique = []
-    for fp in sorted(out, key=lambda p: os.path.relpath(p, outdir).lower()):
+    for fp in sorted(out, key=published_path):
         key = os.path.abspath(fp)
         if key in seen:
             continue
@@ -161,6 +170,8 @@ def main():
     parser = argparse.ArgumentParser(description="Generate MD5 TSVs for GeneLab proteomics outputs.")
     parser.add_argument("--outdir", required=True, help="Completed workflow output root (contains RawData/, etc.)")
     parser.add_argument("--assay_suffix", default="", help="e.g. _GLProteomics")
+    parser.add_argument("--processing-info", help="Staged processing_info ZIP for the processed manifest")
+    parser.add_argument("--output-suffix", help="MD5 file suffix (defaults to the assay suffix)")
     parser.add_argument("--raw", action="store_true")
     parser.add_argument("--processed", action="store_true")
     args = parser.parse_args()
@@ -169,8 +180,9 @@ def main():
     do_processed = args.processed or not (args.raw or args.processed)
 
     outdir = os.path.abspath(args.outdir)
-    raw_md5_file = f"raw_md5sum{args.assay_suffix}.tsv"
-    processed_md5_file = f"processed_md5sum{args.assay_suffix}.tsv"
+    output_suffix = args.assay_suffix if args.output_suffix is None else args.output_suffix
+    raw_md5_file = f"raw_md5sum{output_suffix}.tsv"
+    processed_md5_file = f"processed_md5sum{output_suffix}.tsv"
 
     if do_raw:
         raw_paths = collect_raw_files(outdir)
@@ -185,11 +197,12 @@ def main():
 
     if do_processed:
         print(f"Scanning (processed): {outdir}")
-        processed_paths = collect_processed_files(outdir, args.assay_suffix)
+        processed_paths = collect_processed_files(outdir, args.assay_suffix, args.processing_info)
         processed_lines = []
         for filepath in processed_paths:
             md5sum = calculate_md5(filepath)
-            processed_lines.append(f"{os.path.basename(filepath)}\t{md5sum}\n")
+            name = f"processing_info{args.assay_suffix}.zip" if filepath == args.processing_info else os.path.basename(filepath)
+            processed_lines.append(f"{name}\t{md5sum}\n")
         processed_count = len(processed_lines)
         with open(processed_md5_file, "w") as f:
             f.writelines(processed_lines)

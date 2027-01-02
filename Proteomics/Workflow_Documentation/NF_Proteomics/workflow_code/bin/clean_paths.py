@@ -2,7 +2,6 @@
 """Clean filesystem paths from published proteomics outputs (post-processing).
 
 Targets:
-  - processing_info/nextflow*.txt
   - FragPipeAnalystR/**/FragPipeAnalystR_parameters*.txt
   - pmultiqc/multiqc*.html and multiqc*_data.zip
   - FragPipe/fragpipe*.zip (text configs/logs inside the archive)
@@ -109,22 +108,22 @@ def _scrub_fragpipe_text(name: str, text: str) -> str:
     return "".join(_scrub_fragpipe_line(line) for line in lines)
 
 
-def _scrub_nextflow_log_text(text: str) -> str:
+def scrub_nextflow_log_text(text: str) -> str:
     """Port of clean_paths.sh for processing_info nextflow logs."""
     rules = [
-        (r"/[A-Za-z0-9._/-]*/(OSD-[0-9][A-Za-z0-9._-]*/RawData/[^\" )]*)", r"\1"),
-        (r"/[A-Za-z0-9._/-]*/(OSD-[0-9][A-Za-z0-9._-]*/results/[^\" )]*)", r"\1"),
-        (r"/[A-Za-z0-9._/-]*/(GLDS-[0-9][A-Za-z0-9._-]*/RawData/[^\" )]*)", r"\1"),
-        (r"/[A-Za-z0-9._/-]*/(GLDS-[0-9][A-Za-z0-9._-]*/results/[^\" )]*)", r"\1"),
-        (r"/[A-Za-z0-9._/-]*/(workflow_code/[^\" )]*)", r"\1"),
+        (r"/[A-Za-z0-9._/-]*/(OSD-[0-9][A-Za-z0-9._-]*/RawData/[^\"\s)]*)", r"\1"),
+        (r"/[A-Za-z0-9._/-]*/(OSD-[0-9][A-Za-z0-9._-]*/results/[^\"\s)]*)", r"\1"),
+        (r"/[A-Za-z0-9._/-]*/(GLDS-[0-9][A-Za-z0-9._-]*/RawData/[^\"\s)]*)", r"\1"),
+        (r"/[A-Za-z0-9._/-]*/(GLDS-[0-9][A-Za-z0-9._-]*/results/[^\"\s)]*)", r"\1"),
+        (r"/[A-Za-z0-9._/-]*/(workflow_code/[^\"\s)]*)", r"\1"),
         (r"/[A-Za-z0-9._/-]*/main\.nf", "main.nf"),
         (r"/[A-Za-z0-9._/-]*/work/[A-Za-z0-9][A-Za-z0-9._/-]*", "<workdir>"),
-        (r'"/home/[^"]*"', f'"{PATH_REMOVED}"'),
-        (r"'/home/[^']*'", f"'{PATH_REMOVED}'"),
-        (r"/home/[^\" )]*", PATH_REMOVED),
-        (r'"/global/[^"]*"', f'"{PATH_REMOVED}"'),
-        (r"'/global/[^']*'", f"'{PATH_REMOVED}'"),
-        (r"/global/[^\" )]*", PATH_REMOVED),
+        (r'"/home/[^"\r\n]*"', f'"{PATH_REMOVED}"'),
+        (r"'/home/[^'\r\n]*'", f"'{PATH_REMOVED}'"),
+        (r"/home/[^\"\s)]*", PATH_REMOVED),
+        (r'"/global/[^"\r\n]*"', f'"{PATH_REMOVED}"'),
+        (r"'/global/[^'\r\n]*'", f"'{PATH_REMOVED}'"),
+        (r"/global/[^\"\s)]*", PATH_REMOVED),
     ]
     for pattern, repl in rules:
         text = re.sub(pattern, repl, text)
@@ -142,6 +141,10 @@ def _scrub_parameter_line(line: str) -> str:
     return f"{prefix}: {value}\n" if line.endswith("\n") else f"{prefix}: {value}"
 
 
+def scrub_parameter_text(text: str) -> str:
+    return "".join(_scrub_parameter_line(line) for line in text.splitlines(keepends=True))
+
+
 # --- per-target strippers ---
 
 def strip_processing_info(processed_dir: Path, assay_suffix: str) -> list[str]:
@@ -150,18 +153,17 @@ def strip_processing_info(processed_dir: Path, assay_suffix: str) -> list[str]:
     if not info_dir.is_dir():
         return touched
 
-    for path in sorted(info_dir.glob("nextflow*.txt")):
-        original = path.read_text(encoding="utf-8", errors="replace")
-        cleaned = _scrub_nextflow_log_text(original)
-        if cleaned != original:
-            path.write_text(cleaned, encoding="utf-8")
-            touched.append(str(path))
-
     for path in sorted(processed_dir.rglob(f"FragPipeAnalystR_parameters_*{assay_suffix}.txt")):
+        if info_dir in path.parents:
+            continue
         original = path.read_text(encoding="utf-8", errors="replace")
-        cleaned = "".join(_scrub_parameter_line(line) for line in original.splitlines(keepends=True))
+        cleaned = scrub_parameter_text(original)
         if cleaned != original:
-            path.write_text(cleaned, encoding="utf-8")
+            with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                copy = Path(tmp) / path.name
+                copy.write_text(cleaned, encoding="utf-8")
+                shutil.copymode(path, copy)
+                copy.replace(path)
             touched.append(str(path))
 
     return touched
