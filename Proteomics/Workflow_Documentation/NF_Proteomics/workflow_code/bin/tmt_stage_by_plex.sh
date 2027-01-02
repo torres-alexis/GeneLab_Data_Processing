@@ -74,7 +74,7 @@ for plex_dir in $plex_dirs; do
     tail -n +2 "$EXP_ANNOT" | awk -v plex_dir="$plex_dir" -F'\t' '$1 == plex_dir { print $2 "\t" $3 }' > "$annot.tmp"
     
     # Build channel map
-    declare -A channel_map
+    declare -A channel_map=()
     while IFS=$'\t' read -r channel sample; do
         [[ -n "$channel" ]] && channel_map["$channel"]="$sample"
     done < "$annot.tmp"
