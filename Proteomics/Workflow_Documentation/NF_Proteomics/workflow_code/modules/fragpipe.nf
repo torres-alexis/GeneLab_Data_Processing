@@ -97,7 +97,8 @@ process FRAGPIPE {
     IQ_JAR=\$(find "\${TOOLS_DIR}" . -name 'IonQuant*.jar' 2>/dev/null | head -1)
     echo "    ionquant: \$([ -n "\${IQ_JAR}" ] && basename "\${IQ_JAR}" | sed 's|IonQuant-\\([0-9.]*\\)\\.jar|\\1|' || echo 'unknown')" >> versions.yml
     PHILO=\$(ls \${FP_TOOLS}/Philosopher/philosopher-v* 2>/dev/null | head -1)
-    echo "    philosopher: \$([ -n "\${PHILO}" ] && "\${PHILO}" version 2>&1 | grep -oE 'version=v?[0-9.]+' | sed 's|version=v\\?||' || echo 'unknown')" >> versions.yml
+    PHILO_VERSION=\$([ -n "\${PHILO}" ] && "\${PHILO}" version 2>&1 | grep -oE 'version=v?[0-9][[:alnum:].+-]*' | head -1 | sed -E 's|version=v?||' || true)
+    echo "    philosopher: \${PHILO_VERSION:-unknown}" >> versions.yml
     PERC=\$(find "\${FP_TOOLS}" -path '*/percolator_*/linux/percolator' -type f 2>/dev/null | head -1)
     echo "    percolator: \$([ -n "\${PERC}" ] && "\${PERC}" --help 2>&1 | grep -oE 'Percolator version [0-9.]+' | sed 's|Percolator version ||' || echo 'unknown')" >> versions.yml
     BATMASS_JAR=\$(find "\${FP_TOOLS}" -name 'batmass-io-*.jar' 2>/dev/null | head -1)
